@@ -1,6 +1,7 @@
 package com.ai.assistance.quro.ui.chat
 
 import com.ai.assistance.quro.ProductionSources
+import com.ai.assistance.quro.provider.TitleCandidates
 import com.ai.assistance.quro.data.model.LLMModel
 import com.ai.assistance.quro.data.model.ModelEntry
 import com.ai.assistance.quro.data.model.ModelGroup
@@ -229,8 +230,8 @@ class TitleCandidatesTest {
 
         // [T-sessions-cli-update] Regenerate Title moved to SessionTitleRegenerator.
         val list = ProductionSources.read("ui/sessions/SessionTitleRegenerator.kt")
-        assertTrue(list.contains("com.ai.assistance.quro.ui.chat.TitleCandidates.forSession("))
+        assertTrue(list.contains("com.ai.assistance.quro.provider.TitleCandidates.forSession("))
         assertTrue(list.contains("PrimarySource.parse(session.modelBinding)"))
-        assertTrue(list.contains("com.ai.assistance.quro.ui.chat.TitleCandidates.walk(candidates, origin = origin)"))
+        assertTrue(list.contains("com.ai.assistance.quro.provider.TitleCandidates.walk(candidates, origin = origin)"))
     }
 }

@@ -144,7 +144,7 @@ class ProviderEntryRulesTest {
         // with its reason, so none can default to "no header" unnoticed.
         val expected = mapOf(
             "ui/chat/ChatViewModel.kt" to "sessionId = activeSessionId",
-            "ui/chat/TitleCandidates.kt" to "sessionId = sessionId",
+            "provider/TitleCandidates.kt" to "sessionId = sessionId",
             "sandbox/offload/ModelUseOffloadHandler.kt" to "sessionId = callerSid",
             "tools/VisionGroupResolver.kt" to "sessionId = sessionId",
             "ui/sessions/SessionListViewModel.kt" to "sessionId = ProviderFactory.oneOffSessionId()",
@@ -164,7 +164,7 @@ class ProviderEntryRulesTest {
     @Test
     fun `side entries take their credential from requestCredential (refreshed OAuth)`() {
         for (file in listOf(
-            "ui/chat/TitleCandidates.kt", "ui/sessions/SessionListViewModel.kt", "tools/VisionGroupResolver.kt",
+            "provider/TitleCandidates.kt", "ui/sessions/SessionListViewModel.kt", "tools/VisionGroupResolver.kt",
             "speech/correction/CorrectionStrategy.kt", "sandbox/offload/ModelUseOffloadHandler.kt", "ui/components/QuickTestSheet.kt",
         )) {
             assertTrue(file, ProductionSources.read(file).contains("requestCredential(instance)"))

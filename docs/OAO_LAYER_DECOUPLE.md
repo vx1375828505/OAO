@@ -17,6 +17,13 @@
 | `i18n/LocaleWrap`、`speech` | Appearance 语言键 | 启动语言绑死设置页 |
 | `notification/BackgroundTurnOutcome` | `ChatMessage` | 后台通知结果绑死聊天气泡模型 |
 | `service` 通知/悬浮窗 | 聊天工具标题、图标、强调色、深色面板色 | 系统通知绑死聊天 UI 工具函数 |
+| `speech/correction` | `ChatMessage`、`TitleCandidates` | 语音纠错绑死聊天气泡和标题候选 |
+| `sandbox/PRootKernel` | `MirrorSpeedTestViewModel` | 内核启动绑死镜像设置页 |
+| `agent/ToolLoopDetector` | `ToolTitleReminder` | 工具循环绑死聊天 UI 文案 |
+| `agent/jobs/HelperRunner` | `ChatMessage` / `ToolBlockStatus` | 子代理收尾绑死聊天气泡 |
+| `backup/BackupImporter` | 设置页 `categoryNameRes` | 恢复进度绑死备份设置界面 |
+| `browser/BrowserUseManager` | `WebViewRenderProcess`、`BrowserExternalSchemeHandler` | 无头浏览器绑死界面 WebView 辅助 |
+| `scheduled/ScheduledAgentRunner` | `ChatViewModelStore.PoolKind` | 定时任务绑死聊天 ViewModel 缓存 |
 
 界面直接打开数据库：
 
@@ -36,6 +43,13 @@
 5. 协作动态界面改走 `CollabFeed`，不再自己打开 `AppDatabase`。
 6. 通知和悬浮窗改走 `ToolPresentation`。
 7. `FolderOfferFormat`、`InlineHtmlTags`、`wireFormatSummary`、`AutoRetryDelays` 移出 UI 包。
+8. 语音纠错改读 `CorrectionTurn`；标题候选搬到 `provider.TitleCandidates`。
+9. 镜像目录和启动重放搬到 `sandbox.mirror`；内核启动不再调用设置页 ViewModel。
+10. `ToolTitleReminder` 搬到 `agent`；子代理收尾改读 `SubAgentBubble`。
+11. 备份分类名、WebView 渲染进程处理和外部 scheme 路由移出 UI 包。
+12. 定时任务通过 `HeadlessChatRunner.childViewModelFor` 取子会话，不再点名 `ChatViewModelStore`。
+
+组合根 `MinisApp` / `MainActivity`、debug 入口、以及本身就是界面的 `webapp` 仍引用 UI。这是装配和调试路径，不是下层反向依赖。
 
 ## 仍未拆
 
@@ -43,6 +57,4 @@
 - `core/novel` 对 Android 与 Agent 运行时的依赖
 - `ChatViewModel` 体量
 - debug 包对聊天 ViewModel 的依赖（调试入口，不进用户路径）
-- 语音纠错仍读 `ChatMessage` / `TitleCandidates`
-- 沙箱启动仍调用界面里的镜像测速 ViewModel
 - 真机：聊天、写作群、主/子会话、项目树、正文/草稿、设置、插件、权限、旧数据

@@ -36,7 +36,7 @@ data class CorrectionModel(
  *
  * Reuses the chat's pieces rather than a parallel mechanism (owner decision,
  * 2026-10-15): the candidates are the groups' available members in router
- * order ([com.ai.assistance.quro.ui.chat.TitleCandidates.expandGroup]), and what a
+ * order ([com.ai.assistance.quro.provider.TitleCandidates.expandGroup]), and what a
  * failure does is the agent loop's rule for the failed model's group - see
  * [decide].
  *

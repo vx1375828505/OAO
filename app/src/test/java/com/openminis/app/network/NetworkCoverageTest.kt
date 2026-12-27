@@ -207,6 +207,7 @@ class NetworkCoverageTest {
         )
         val directByDecision = setOf(
             "ui/sandbox/MirrorSettingsScreen.kt", // mirror speed test measures this network itself
+            "sandbox/mirror/MirrorRuntime.kt", // boot auto-detect measures this network itself
             "auth/OAuthRedirectActivity.kt", // loopback callback
             "ui/MinisImageFetcher.kt", // minis:// local files (Coil mention in a comment)
             "debug/DebugRPCHandler.kt", "debug/NetDebugMethods.kt", "debug/ProviderMutationMethods.kt", // debug tooling

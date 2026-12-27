@@ -1,7 +1,7 @@
 package com.ai.assistance.quro.ui.browser
 
-import com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler.Origin
-import com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler.Route
+import com.ai.assistance.quro.browser.BrowserExternalSchemeHandler.Origin
+import com.ai.assistance.quro.browser.BrowserExternalSchemeHandler.Route
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

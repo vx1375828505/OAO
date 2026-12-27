@@ -1,4 +1,4 @@
-package com.ai.assistance.quro.ui.chat
+package com.ai.assistance.quro.provider
 
 import android.content.Context
 import android.util.Log

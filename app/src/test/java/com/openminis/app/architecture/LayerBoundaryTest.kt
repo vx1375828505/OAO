@@ -1,10 +1,15 @@
 package com.ai.assistance.quro.architecture
 
 import com.ai.assistance.quro.ProductionSources
+import com.ai.assistance.quro.agent.jobs.HelperRunner
+import com.ai.assistance.quro.agent.jobs.SubAgentBubble
+import com.ai.assistance.quro.agent.jobs.SubAgentToolBlock
 import com.ai.assistance.quro.data.session.SessionRuntime
 import com.ai.assistance.quro.data.session.SessionRuntimePort
 import com.ai.assistance.quro.prefs.AppearanceKeys
 import com.ai.assistance.quro.provider.AutoRetryDelays
+import com.ai.assistance.quro.sandbox.mirror.MirrorCatalog
+import com.ai.assistance.quro.sandbox.mirror.MirrorCategory
 import com.ai.assistance.quro.service.ToolPresentation
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -15,14 +20,14 @@ import org.junit.Test
 
 /**
  * [T-layer-decouple] Guards the reverse dependencies this round cut:
- * data / config / sandbox / deeplink / i18n / notification / service must not
- * import chat UI, and the collab screens must not open AppDatabase.
+ * data / config / sandbox / deeplink / i18n / notification / service / speech /
+ * agent / backup / browser must not import chat UI, and the collab screens
+ * must not open AppDatabase.
  */
 class LayerBoundaryTest {
 
-    private val blockedTops = setOf(
-        "data", "config", "deeplink", "i18n", "notification",
-    )
+    private val allowedTops = setOf("ui", "debug", "webapp")
+    private val allowedFiles = setOf("MinisApp.kt", "MainActivity.kt")
 
     @Test
     fun `cut reverse edges no longer mention ui packages`() {
@@ -35,15 +40,25 @@ class LayerBoundaryTest {
             "config/ConfigBuiltins.kt",
             "config/collections/ThinkingRulesCollection.kt",
             "sandbox/offload/BrowserCliPools.kt",
+            "sandbox/PRootKernel.kt",
+            "sandbox/mirror/MirrorRuntime.kt",
             "deeplink/DeepLinkHandler.kt",
             "i18n/LocaleWrap.kt",
             "notification/BackgroundTurnOutcome.kt",
             "speech/TextToSpeechManager.kt",
             "speech/VoiceTextSanitizer.kt",
             "speech/correction/CorrectionFallback.kt",
+            "speech/correction/CorrectionStrategy.kt",
+            "speech/correction/VoiceCorrection.kt",
             "service/AgentNotificationContent.kt",
             "service/ToolOverlayController.kt",
             "service/ToolPresentation.kt",
+            "agent/ToolLoopDetector.kt",
+            "agent/jobs/HelperRunner.kt",
+            "backup/BackupImporter.kt",
+            "browser/BrowserUseManager.kt",
+            "scheduled/ScheduledAgentRunner.kt",
+            "provider/TitleCandidates.kt",
         )
         files.forEach { rel ->
             val src = ProductionSources.read(rel)
@@ -54,6 +69,25 @@ class LayerBoundaryTest {
                 assertFalse("$rel:${index + 1} still references ChatViewModelStore", trimmed.contains("ChatViewModelStore"))
             }
         }
+    }
+
+    @Test
+    fun `non ui packages do not grow new ui imports`() {
+        val root = ProductionSources.mainRoot()!!
+        val offenders = mutableListOf<String>()
+        ProductionSources.allKotlinFiles().forEach { file ->
+            val rel = file.relativeTo(root).path.replace('\\', '/')
+            val top = rel.substringBefore('/')
+            if (top in allowedTops || rel in allowedFiles) return@forEach
+            file.readLines().forEachIndexed { index, line ->
+                val trimmed = line.trim()
+                if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) return@forEachIndexed
+                if (trimmed.contains("com.ai.assistance.quro.ui.") || trimmed.contains("ChatViewModelStore")) {
+                    offenders += "$rel:${index + 1}"
+                }
+            }
+        }
+        assertTrue("reverse UI imports: $offenders", offenders.isEmpty())
     }
 
     @Test
@@ -130,9 +164,34 @@ class LayerBoundaryTest {
     }
 
     @Test
-    fun `blocked packages do not grow new ui imports on the cut files`() {
-        // Keep the allow-list honest: remaining reverse edges are listed in
-        // docs/OAO_LAYER_DECOUPLE.md and are not part of this assertion.
-        assertTrue(blockedTops.contains("data"))
+    fun `mirror catalog keys stay stable`() {
+        assertEquals("etc/apk/repositories", MirrorCategory.ALPINE.configPath)
+        assertEquals("etc/pip/pip.conf", MirrorCategory.PIP.configPath)
+        assertEquals("root/.npmrc", MirrorCategory.NPM.configPath)
+        assertEquals("alpine.tuna", MirrorCatalog.findById("alpine.tuna")!!.id)
+        assertEquals(MirrorCategory.PIP, MirrorCatalog.categoryFromKey("pip"))
+    }
+
+    @Test
+    fun `helper snapshot still maps timeout to failed`() {
+        val snap = HelperRunner.lastToolSnapshot(
+            listOf(
+                SubAgentBubble(
+                    role = "assistant",
+                    toolBlocks = listOf(
+                        SubAgentToolBlock("tool_use", "TIMEOUT", "shell_execute", "", "x"),
+                    ),
+                ),
+            ),
+        )!!
+        assertEquals("failed", snap.status)
+    }
+
+    @Test
+    fun `kernel boot applies mirrors without the settings view model`() {
+        val kernel = ProductionSources.read("sandbox/PRootKernel.kt")
+        assertTrue(kernel.contains("MirrorRuntime.applyAllActiveMirrors(context)"))
+        assertTrue(kernel.contains("MirrorRuntime.autoDetectOnceIfNeeded(context)"))
+        assertFalse(kernel.contains("MirrorSpeedTestViewModel"))
     }
 }

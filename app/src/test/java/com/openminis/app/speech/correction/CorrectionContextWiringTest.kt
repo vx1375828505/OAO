@@ -1,7 +1,5 @@
 package com.ai.assistance.quro.speech.correction
 
-import com.ai.assistance.quro.ui.chat.AssistantBlock
-import com.ai.assistance.quro.ui.chat.ChatMessage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,11 +19,11 @@ class CorrectionContextWiringTest {
     private fun msg(
         role: String,
         content: String = "",
-        blocks: List<AssistantBlock> = emptyList(),
-    ) = ChatMessage(id = "m", role = role, content = content, toolBlocks = blocks)
+        blocks: List<CorrectionTurnBlock> = emptyList(),
+    ) = CorrectionTurn(id = "m", role = role, content = content, blocks = blocks)
 
     private fun block(kind: String, content: String) =
-        AssistantBlock(id = "b", kind = kind, content = content)
+        CorrectionTurnBlock(isText = kind == "text", content = content)
 
     @Test
     fun `system rows are dropped`() {

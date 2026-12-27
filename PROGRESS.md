@@ -1,6 +1,6 @@
 # 📌 项目进度 · PROGRESS
 
-> [T-layer-decouple] 分层解耦第一轮 · cursor/oao-layer-decouple-a76c · 基线 #73 `0e61c820`。依赖图见 `docs/OAO_LAYER_DECOUPLE.md`。已拆：会话运行时端口（删除/当前会话/浏览器池不再从数据、配置、沙箱导入聊天 UI）；路由表搬到 `navigation.Routes`；Appearance 键与文件浏览器 prefs 抽到非界面包；后台回合结果不再依赖 `ChatMessage`；协作动态界面改走 `CollabFeed`；通知/悬浮窗改走 `ToolPresentation`；分组标题格式、行内 HTML、思考格式摘要、重试阶梯移出 UI。未改产品设计、权限、数据格式、包名、签名。#73 分支未动。本机不能编译，以 CI 为准。真机未测。草稿 PR，未合并、未发版。
+> [T-layer-decouple] 分层解耦第二轮 · cursor/oao-layer-decouple-a76c · 基线 #73 `0e61c820`。依赖图见 `docs/OAO_LAYER_DECOUPLE.md`。第一轮已拆会话运行时、路由表、Appearance 键、后台回合、协作动态、通知悬浮窗。第二轮：语音纠错改读 `CorrectionTurn`；标题候选搬到 `provider`；镜像目录和启动重放搬到 `sandbox.mirror`；工具标题提醒搬到 `agent`；子代理收尾改读 `SubAgentBubble`；备份分类名、WebView 辅助、定时任务子会话入口移出界面包。非界面包（除组合根、debug、webapp）不再引用 `ui`。未改产品设计、权限、数据格式、包名、签名。#73 分支未动。本机不能编译，以 CI 为准。真机未测。草稿 PR，未合并、未发版。
 
 > [T-ui-rework] 续作 · cursor/oao-ui-rework-dd74。写作群改为平图标、成员正文 14sp/23sp、输入卡平底细边；设置和更多改为通栏行，去掉彩色圆标和内缩卡片；小说分组和书架去掉玻璃卡片。手机聊天顶栏改为平底 48dp。会话标签下划线按系统减少动效展开。设置分割线改回 CodexHostChrome 细线。功能、数据、包名、签名未动。本机无模拟器，真机对照未做。未合并、未发版。
 

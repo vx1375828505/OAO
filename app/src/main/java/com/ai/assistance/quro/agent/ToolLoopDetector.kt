@@ -135,14 +135,14 @@ class ToolLoopDetector(private val config: ToolLoopConfig = ToolLoopConfig()) {
      * Mirrors iOS `ToolLoopDetector.recordToolTitle`.
      */
     fun recordToolTitle(args: JSONObject, titleDeclared: Boolean): String? {
-        if (!titleDeclared || !com.ai.assistance.quro.ui.chat.ToolTitleReminder.isMissingTitle(args)) return null
+        if (!titleDeclared || !com.ai.assistance.quro.agent.ToolTitleReminder.isMissingTitle(args)) return null
         return synchronized(lock) {
             missingTitleCount += 1
             if (!shouldEmitEvery("title:missing", missingTitleCount, config.toolTitleReminderEvery)) {
                 null
             } else {
                 AppLogger.info("ToolLoopDetector", "loop-detector: tool_title missing count=$missingTitleCount — soft reminder due")
-                com.ai.assistance.quro.ui.chat.ToolTitleReminder.TEXT
+                com.ai.assistance.quro.agent.ToolTitleReminder.TEXT
             }
         }
     }

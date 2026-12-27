@@ -131,8 +131,8 @@ object PRootKernel {
         // config files (pip.conf, .npmrc, repositories) and would otherwise
         // revert user-chosen mirrors on every boot. Mirrors iOS ordering in
         // ISHTerminalView.startShell().
-        com.ai.assistance.quro.ui.sandbox.MirrorSpeedTestViewModel.applyAllActiveMirrors(context)
-        com.ai.assistance.quro.ui.sandbox.MirrorSpeedTestViewModel.autoDetectOnceIfNeeded(context)
+        com.ai.assistance.quro.sandbox.mirror.MirrorRuntime.applyAllActiveMirrors(context)
+        com.ai.assistance.quro.sandbox.mirror.MirrorRuntime.autoDetectOnceIfNeeded(context)
 
         // Refresh DNS from system (mirrors iOS ISHKernel.configureDns)
         rootfsManager.refreshDns()

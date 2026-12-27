@@ -45,6 +45,8 @@ import com.ai.assistance.quro.R
 import com.ai.assistance.quro.data.repository.ChatRepository
 import com.ai.assistance.quro.data.repository.MemoryRepository
 import com.ai.assistance.quro.data.repository.ProviderRepository
+import com.ai.assistance.quro.agent.ToolTitleReminder
+import com.ai.assistance.quro.provider.TitleCandidates
 import com.ai.assistance.quro.provider.DsmlLeak
 import com.ai.assistance.quro.provider.ImageBudget
 import com.ai.assistance.quro.provider.LLMProvider
@@ -15393,7 +15395,7 @@ class ChatViewModel(
         delivery: com.ai.assistance.quro.agent.jobs.SubAgentTermination.Delivery,
     ): com.ai.assistance.quro.agent.jobs.SubAgentTermination? = runCatching {
         val hr = com.ai.assistance.quro.agent.jobs.HelperRunner
-        val tool = hr.lastToolSnapshot(childVm.messages.value)
+        val tool = hr.lastToolSnapshot(childVm.messages.value.toSubAgentBubbles())
         val t = hr.terminationOf(
             childSessionId = childId, jobId = jobId, parentSessionId = parentSessionId,
             loopStatus = loopStatus, budgetExpired = budgetExpired, errorText = errorText,

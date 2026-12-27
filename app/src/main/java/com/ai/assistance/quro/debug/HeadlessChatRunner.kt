@@ -123,6 +123,10 @@ internal object HeadlessChatRunner : AgentTurnDriver {
         kind: ChatViewModelStore.PoolKind = ChatViewModelStore.PoolKind.NORMAL,
     ): ChatViewModel = viewModel(context, sessionId, kind)
 
+    /** Child-pool session, so scheduled and helper callers need not name the chat store. */
+    fun childViewModelFor(context: Context, sessionId: String): ChatViewModel =
+        viewModelFor(context, sessionId, ChatViewModelStore.PoolKind.CHILD)
+
     /**
      * [T-sub-agents-v1] The live view model for [sessionId], or null.
      *

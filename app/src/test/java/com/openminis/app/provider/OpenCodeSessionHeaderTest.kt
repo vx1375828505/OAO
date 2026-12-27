@@ -239,7 +239,7 @@ class OpenCodeSessionHeaderTest {
         assertTrue(list.contains("providerRepository, context, entry, sessionId = id,"))
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
         assertTrue(vm.contains("TitleCandidates.providerFor(providerRepository, context, entry, activeSessionId)"))
-        val titles = ProductionSources.read("ui/chat/TitleCandidates.kt")
+        val titles = ProductionSources.read("provider/TitleCandidates.kt")
         assertTrue(titles.contains("sessionId = sessionId, overrides = entry.overrides"))
         val modelUse = ProductionSources.read("sandbox/offload/ModelUseOffloadHandler.kt")
         // [T-offload-caller-session] f83976520: the request's session is resolved

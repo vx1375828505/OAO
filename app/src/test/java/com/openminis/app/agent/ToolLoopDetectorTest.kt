@@ -324,10 +324,10 @@ class ToolLoopDetectorTest {
     fun `tool title reminder returns the shared text and restarts after reset`() {
         val detector = ToolLoopDetector()
         val first = detector.recordToolTitle(org.json.JSONObject(), true)
-        assertEquals(com.ai.assistance.quro.ui.chat.ToolTitleReminder.TEXT, first)
+        assertEquals(com.ai.assistance.quro.agent.ToolTitleReminder.TEXT, first)
         assertNull(detector.recordToolTitle(org.json.JSONObject(), true))
         detector.reset()
-        assertEquals(com.ai.assistance.quro.ui.chat.ToolTitleReminder.TEXT,
+        assertEquals(com.ai.assistance.quro.agent.ToolTitleReminder.TEXT,
             detector.recordToolTitle(org.json.JSONObject(), true))
     }
 

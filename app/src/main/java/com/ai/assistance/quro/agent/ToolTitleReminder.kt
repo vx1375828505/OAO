@@ -1,4 +1,4 @@
-package com.ai.assistance.quro.ui.chat
+package com.ai.assistance.quro.agent
 
 import org.json.JSONObject
 

@@ -53,13 +53,13 @@ class VoiceScreenContextTest {
             // A tool-only turn in progress has no text yet: it is not the reply.
             ChatMessage(id = "a4", role = "assistant", content = "", toolBlocks = listOf(block("y", "tool_use", toolName = "file_read"))),
         )
-        val latest = VoiceCorrection.latestReply(messages)!!
+        val latest = VoiceCorrection.latestReply(messages.toCorrectionTurns())!!
         assertEquals("a2", latest.messageId)
         assertEquals("新回复正文", latest.text)
     }
 
     @Test
     fun `no assistant text means no latest reply`() {
-        assertNull(VoiceCorrection.latestReply(listOf(ChatMessage(id = "u", role = "user", content = "你好"))))
+        assertNull(VoiceCorrection.latestReply(listOf(ChatMessage(id = "u", role = "user", content = "你好")).toCorrectionTurns()))
     }
 }
