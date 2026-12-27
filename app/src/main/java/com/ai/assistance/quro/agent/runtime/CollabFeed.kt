@@ -57,6 +57,14 @@ object CollabFeed {
         return DetailSnapshot(card, CollabLog.exchange(msgs, events))
     }
 
+    suspend fun carryOverCount(
+        dao: AgentRuntimeDao,
+        startOfTodayMillis: Long,
+    ): Int {
+        val tasks = dao.recentTasks(TaskBoard.DEFAULT_LIMIT)
+        return TaskBoard.carryOver(TaskBoard.cards(tasks, emptyList()), startOfTodayMillis).size
+    }
+
     suspend fun insertUserNote(
         dao: AgentRuntimeDao,
         card: TaskBoard.Card,

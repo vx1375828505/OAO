@@ -27,8 +27,9 @@
 
 界面直接打开数据库：
 
-- `NovelTaskBoardScreen` / `NovelCollabDetailScreen` 调用 `AppDatabase.agentRuntimeDao()`
-- 会话列表、存储页、聊天 ViewModel 仍直接使用 Room 实体。这一层还没拆，避免为形式分层重写列表模型。
+- 原先 `NovelTaskBoardScreen` / `NovelCollabDetailScreen` 调用 `AppDatabase.agentRuntimeDao()`，已改走 `CollabFeed`。
+- 作品页跨天接续、子会话恢复、备份恢复也不再自己打开 `AppDatabase`。
+- 会话列表、存储页、聊天 ViewModel 仍直接使用 Room 实体和 `chatRepository.dao`。这一层还没拆，避免为形式分层重写列表模型。
 
 小说领域 `core/novel` 仍依赖 Android `Context`、`MinisApp`、无头聊天和 Agent 回合类型。写作群、章节工作流、关系图生成走这条链。本轮不重写这些运行时。
 
@@ -48,12 +49,13 @@
 10. `ToolTitleReminder` 搬到 `agent`；子代理收尾改读 `SubAgentBubble`。
 11. 备份分类名、WebView 渲染进程处理和外部 scheme 路由移出 UI 包。
 12. 定时任务通过 `HeadlessChatRunner.childViewModelFor` 取子会话，不再点名 `ChatViewModelStore`。
+13. 作品页跨天接续、子会话恢复改走 `CollabFeed`；备份恢复改走 `BackupImporter.open`。界面不再直接 `AppDatabase.getInstance`。
 
 组合根 `MinisApp` / `MainActivity`、debug 入口、以及本身就是界面的 `webapp` 仍引用 UI。这是装配和调试路径，不是下层反向依赖。
 
 ## 仍未拆
 
-- 会话列表/聊天对 Room 实体的直接使用
+- 会话列表/聊天对 Room 实体和 `chatRepository.dao` 的直接使用
 - `core/novel` 对 Android 与 Agent 运行时的依赖
 - `ChatViewModel` 体量
 - debug 包对聊天 ViewModel 的依赖（调试入口，不进用户路径）

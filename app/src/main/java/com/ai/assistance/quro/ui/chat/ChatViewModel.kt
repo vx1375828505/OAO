@@ -2968,7 +2968,7 @@ class ChatViewModel(
         if (helperConfig != null || session.parentSessionId.isNullOrBlank()) return
         val parent = session.parentSessionId ?: return
         val restored = runCatching {
-            val dao = com.ai.assistance.quro.data.db.AppDatabase.getInstance(context.applicationContext).agentRuntimeDao()
+            val dao = com.ai.assistance.quro.agent.runtime.CollabFeed.dao(context)
             val task = dao.tasksOfParent(parent, 200).firstOrNull { it.runSessionId == session.id }
             val agentName = task?.agentName?.trim()?.takeIf { it.isNotEmpty() }
             val definition = agentName?.let {
@@ -3000,7 +3000,7 @@ class ChatViewModel(
     }
 
     private suspend fun grantedToolsForResume(parentSid: String, toolId: String): List<String>? = runCatching {
-        val dao = com.ai.assistance.quro.data.db.AppDatabase.getInstance(context.applicationContext).agentRuntimeDao()
+        val dao = com.ai.assistance.quro.agent.runtime.CollabFeed.dao(context)
         val board = com.ai.assistance.quro.agent.runtime.TaskBoard
         val rows = dao.tasksOfParent(parentSid, 200).filter { it.parentToolUseId == toolId }
         if (rows.isEmpty()) return@runCatching null

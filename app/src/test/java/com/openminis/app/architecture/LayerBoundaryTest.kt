@@ -100,6 +100,24 @@ class LayerBoundaryTest {
             assertFalse(rel, src.contains("AppDatabase"))
             assertTrue(rel, src.contains("CollabFeed."))
         }
+        listOf(
+            "ui/novel/NovelWorksScreen.kt",
+            "ui/chat/ChatViewModel.kt",
+            "ui/settings/backup/BackupViewModel.kt",
+        ).forEach { rel ->
+            val src = ProductionSources.read(rel)
+            assertFalse("$rel still opens AppDatabase", src.contains("AppDatabase"))
+        }
+        assertTrue(
+            ProductionSources.read("ui/novel/NovelWorksScreen.kt").contains("CollabFeed.carryOverCount"),
+        )
+        assertTrue(
+            ProductionSources.read("ui/chat/ChatViewModel.kt").contains("CollabFeed.dao(context)"),
+        )
+        assertTrue(
+            ProductionSources.read("ui/settings/backup/BackupViewModel.kt")
+                .contains("BackupImporter.open(getApplication())"),
+        )
     }
 
     @Test

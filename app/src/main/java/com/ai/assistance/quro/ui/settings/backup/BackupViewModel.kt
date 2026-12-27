@@ -13,7 +13,6 @@ import com.ai.assistance.quro.backup.BackupPackageReader
 import com.ai.assistance.quro.backup.BackupRunController
 import com.ai.assistance.quro.backup.BackupZip
 import com.ai.assistance.quro.R
-import com.ai.assistance.quro.data.db.AppDatabase
 import com.ai.assistance.quro.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -38,8 +37,6 @@ import java.io.File
  * Phase 3.
  */
 class BackupViewModel(app: Application) : AndroidViewModel(app) {
-
-    private val db get() = AppDatabase.getInstance(getApplication())
 
     // -- Export state -----------------------------------------------------
 
@@ -832,7 +829,7 @@ class BackupViewModel(app: Application) : AndroidViewModel(app) {
         restoreJob = viewModelScope.launch {
             try {
                 val report = withContext(Dispatchers.IO) {
-                    BackupImporter(getApplication(), db).import(
+                    BackupImporter.open(getApplication()).import(
                         pending.extractedRoot,
                         BackupImporter.Options(categories = cats, passphrase = passphrase),
                         onProgress = { line -> _statusText.value = line },

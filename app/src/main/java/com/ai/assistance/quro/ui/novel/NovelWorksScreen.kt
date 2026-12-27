@@ -101,13 +101,10 @@ fun NovelWorksScreen(
         // [T-assistant-carry-over] 跨天接续：顺手数一下昨天及更早没做完的活。读不到就当 0，不挡作品列表。
         carryOverCount = withContext(Dispatchers.IO) {
             runCatching {
-                val dao = com.ai.assistance.quro.data.db.AppDatabase
-                    .getInstance(context.applicationContext).agentRuntimeDao()
-                val tasks = dao.recentTasks(com.ai.assistance.quro.agent.runtime.TaskBoard.DEFAULT_LIMIT)
-                com.ai.assistance.quro.agent.runtime.TaskBoard.carryOver(
-                    com.ai.assistance.quro.agent.runtime.TaskBoard.cards(tasks, emptyList()),
+                com.ai.assistance.quro.agent.runtime.CollabFeed.carryOverCount(
+                    com.ai.assistance.quro.agent.runtime.CollabFeed.dao(context),
                     startOfTodayMillis(),
-                ).size
+                )
             }.getOrDefault(0)
         }
         if (showLoading) isLoading = false
