@@ -158,7 +158,8 @@ class OverlayLogoRingTest {
     fun `soul image and emoji sit on the opaque neutral disc, the image filling the circle`() {
         assertEquals("one step above the #1C1C1E capsule", Color(0xFF2C2C2E), DarkChatPalette.sheetHeaderBg)
         assertEquals("opaque", 1f, DarkChatPalette.sheetHeaderBg.alpha)
-        assertTrue(src.contains("private val LOGO_DISC_COLOR = com.ai.assistance.quro.ui.theme.DarkChatPalette.sheetHeaderBg.toArgb()"))
+        assertTrue(src.contains("private val LOGO_DISC_COLOR = ToolPresentation.OVERLAY_LOGO_DISC_COLOR"))
+        assertEquals(0xFF2C2C2E.toInt(), com.ai.assistance.quro.service.ToolPresentation.OVERLAY_LOGO_DISC_COLOR)
         val soul = src.substringAfter("private fun applySoulIdentityIcon(iv: ImageView) {").substringBefore("private fun applyLauncherMark(")
         val image = soul.substringAfter("SoulIcon.decode(icon)?.let { bmp ->").substringBefore("return")
         assertTrue(image.contains("iv.scaleType = ImageView.ScaleType.CENTER_CROP"))
