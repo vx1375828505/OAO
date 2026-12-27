@@ -45,12 +45,6 @@ class BackupImporter(
     private val context: Context,
     private val db: AppDatabase,
 ) {
-    companion object {
-        fun open(context: Context): BackupImporter =
-            BackupImporter(context, AppDatabase.getInstance(context.applicationContext))
-    }
-
-
     data class Options(
         /** null = every category present in the package. */
         val categories: Set<BackupCategory>? = null,
@@ -1098,6 +1092,10 @@ class BackupImporter(
 
     companion object {
         private const val TAG = "Restore"
+
+        fun open(context: Context): BackupImporter =
+            BackupImporter(context, AppDatabase.getInstance(context.applicationContext))
+
 
         /**
          * The SHORT line for a category that accounted for materially less than
