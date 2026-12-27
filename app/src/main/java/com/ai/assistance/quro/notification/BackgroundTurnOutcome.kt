@@ -1,7 +1,5 @@
 package com.ai.assistance.quro.notification
 
-import com.ai.assistance.quro.ui.chat.ChatMessage
-
 /**
  * [T-bgnotif-outcome] How a run ended, for the background task notification
  * (iOS BackgroundTurnOutcome, 387bca64c).
@@ -23,6 +21,17 @@ enum class BackgroundTurnOutcome {
     FAILED,
     INTERRUPTED;
 
+    /**
+     * [T-layer-decouple] The only chat-row fields this decision needs.
+     * Callers map their own message type onto this so notification code
+     * does not import the chat UI model.
+     */
+    data class TurnMessage(
+        val role: String,
+        val isQueued: Boolean,
+        val error: String?,
+    )
+
     companion object {
         /**
          * In iOS's order: an error (thrown, or shown on this turn's reply) is
@@ -42,7 +51,7 @@ enum class BackgroundTurnOutcome {
          * the list's last row, which can be a queued prompt or a notice
          * behind the reply, and never an earlier turn's error.
          */
-        fun currentTurnError(messages: List<ChatMessage>): String? {
+        fun currentTurnError(messages: List<TurnMessage>): String? {
             val lastSent = messages.indexOfLast { it.role == "user" && !it.isQueued }
             for (i in messages.indices.reversed()) {
                 if (i <= lastSent) break

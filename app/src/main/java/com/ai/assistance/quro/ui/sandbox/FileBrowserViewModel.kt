@@ -523,9 +523,9 @@ class FileBrowserViewModel(
         val dateFormatter = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault())
 
         /** SharedPreferences file for FileBrowser display options. */
-        const val PREFS_NAME = "file_browser_prefs"
+        const val PREFS_NAME = com.ai.assistance.quro.sandbox.FileBrowserPrefs.PREFS_NAME
         /** Key for the "show hidden files" toggle. Persists across app launches. */
-        const val PREF_KEY_SHOW_HIDDEN = "file_browser_show_hidden"
+        const val PREF_KEY_SHOW_HIDDEN = com.ai.assistance.quro.sandbox.FileBrowserPrefs.PREF_KEY_SHOW_HIDDEN
 
         fun formatDate(timestamp: Long): String {
             return if (timestamp > 0) dateFormatter.format(Date(timestamp)) else "—"

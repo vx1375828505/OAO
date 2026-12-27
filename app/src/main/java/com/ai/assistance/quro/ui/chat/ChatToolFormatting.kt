@@ -1,7 +1,5 @@
 package com.ai.assistance.quro.ui.chat
 
-import com.ai.assistance.quro.R
-
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.Build
@@ -88,34 +86,14 @@ internal fun toolIconFor(toolName: String) = when (toolName) {
 // resources — but it lives HERE, beside the Compose map, so the two are edited
 // together and cannot silently diverge. Adding a tool means adding it to both.
 @androidx.annotation.DrawableRes
-internal fun toolIconResFor(toolName: String?): Int = when (toolName) {
-    "shell_execute" -> R.drawable.ic_tool_terminal
-    "file_read" -> R.drawable.ic_tool_description
-    "file_write" -> R.drawable.ic_tool_note_add
-    "file_edit" -> R.drawable.ic_tool_edit_note
-    "browser_use" -> R.drawable.ic_tool_globe
-    "read_image" -> R.drawable.ic_tool_image
-    "memory_write", "memory_get" -> R.drawable.ic_tool_psychology
-    "web_search" -> R.drawable.ic_tool_search
-    "subagent_task", "delegate_task", "agent_status" -> R.drawable.ic_tool_groups
-    else -> R.drawable.ic_tool_build
-}
+internal fun toolIconResFor(toolName: String?): Int =
+    com.ai.assistance.quro.service.ToolPresentation.iconRes(toolName)
 
 // [T-android-overlay-two-row] View-layer twin of [toolAccentColor]. Same
 // literals, as a packed ARGB Int rather than a Compose Color.
 @androidx.annotation.ColorInt
-internal fun toolAccentColorInt(toolName: String?): Int = when (toolName) {
-    "shell_execute" -> 0xFF34C759.toInt()
-    "file_read" -> 0xFF32ADE6.toInt()
-    "file_write" -> 0xFF007AFF.toInt()
-    "file_edit" -> 0xFFFF9500.toInt()
-    "browser_use" -> 0xFF007AFF.toInt()
-    "read_image" -> 0xFFAF52DE.toInt()
-    "memory_write", "memory_get" -> 0xFFFF2D55.toInt()
-    "web_search" -> 0xFF32ADE6.toInt()
-    "subagent_task", "delegate_task", "agent_status" -> 0xFFAF52DE.toInt()
-    else -> 0xFF8E8E93.toInt()
-}
+internal fun toolAccentColorInt(toolName: String?): Int =
+    com.ai.assistance.quro.service.ToolPresentation.accentColorInt(toolName)
 
 /**
  * [T-android-overlay-two-row] Humanized fallback title for a tool call whose
@@ -126,22 +104,8 @@ internal fun toolAccentColorInt(toolName: String?): Int = when (toolName) {
  * hoisting that private member, because ChatViewModel is a very large file that
  * several sessions edit concurrently; the vocabulary here is small and stable.
  */
-internal fun friendlyToolTitleFor(toolName: String?): String = when (toolName) {
-    null, "" -> "OAO"
-    "shell_execute" -> "Execute Shell"
-    "file_read" -> "Read File"
-    "file_write" -> "Write File"
-    "file_edit" -> "Edit File"
-    "browser_use" -> "Browse Web"
-    "read_image" -> "Read Image"
-    "memory_write" -> "Write Memory"
-    "memory_get" -> "Read Memory"
-    "web_search" -> "Search Web"
-    else -> toolName
-        .split('_')
-        .filter { it.isNotEmpty() }
-        .joinToString(" ") { it.replaceFirstChar { ch -> ch.uppercase() } }
-}
+internal fun friendlyToolTitleFor(toolName: String?): String =
+    com.ai.assistance.quro.service.ToolPresentation.friendlyTitle(toolName)
 
 // Helper: tool display name for "Minis is using X"
 internal fun toolDisplayName(toolName: String): String = when (toolName) {

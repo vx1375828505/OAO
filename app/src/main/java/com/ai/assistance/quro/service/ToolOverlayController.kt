@@ -35,9 +35,6 @@ import com.ai.assistance.quro.MinisApp
 import com.ai.assistance.quro.agent.SoulIcon
 import com.ai.assistance.quro.agent.SoulMetadata
 import com.ai.assistance.quro.agent.SoulStore
-import com.ai.assistance.quro.ui.chat.friendlyToolTitleFor
-import com.ai.assistance.quro.ui.chat.toolAccentColorInt
-import com.ai.assistance.quro.ui.chat.toolIconResFor
 import com.ai.assistance.quro.R
 import kotlin.math.abs
 import androidx.compose.ui.graphics.toArgb
@@ -234,7 +231,7 @@ class ToolOverlayController(private val context: Context) {
         // warm brown translucent disc that read as a sticker on the cool grey
         // capsule (user report on #333). Opaque, so a transparent PNG is
         // filled before the circle clip and reads as one full round avatar.
-        private val LOGO_DISC_COLOR = com.ai.assistance.quro.ui.theme.DarkChatPalette.sheetHeaderBg.toArgb()
+        private val LOGO_DISC_COLOR = ToolPresentation.OVERLAY_LOGO_DISC_COLOR
         private val SUCCESS_COLOR = Color.parseColor("#4CAF50")
         private val FAILURE_COLOR = Color.parseColor("#E53935")
     }
@@ -1042,7 +1039,7 @@ class ToolOverlayController(private val context: Context) {
             )
             !showStatusRow -> null
             !toolTitle.isNullOrBlank() -> toolTitle
-            rowToolName != null -> friendlyToolTitleFor(rowToolName)
+            rowToolName != null -> ToolPresentation.friendlyTitle(rowToolName)
             else -> null
         }
         // [T-overlay-glyph-typed-outcome] Drive the glyph from the typed
@@ -1273,8 +1270,8 @@ class ToolOverlayController(private val context: Context) {
         val inset = (dpToPx(LOGO_SIZE_DP) * GLYPH_INSET_FRACTION).toInt()
         iv.setPadding(inset, inset, inset, inset)
         iv.scaleType = ImageView.ScaleType.FIT_CENTER
-        val accent = toolAccentColorInt(toolName)
-        iv.setImageResource(toolIconResFor(toolName))
+        val accent = ToolPresentation.accentColorInt(toolName)
+        iv.setImageResource(ToolPresentation.iconRes(toolName))
         iv.setColorFilter(accent)
         // The plate takes the tool's own accent at low alpha, so a green
         // terminal sits on a faint green disc and a blue globe on a faint blue

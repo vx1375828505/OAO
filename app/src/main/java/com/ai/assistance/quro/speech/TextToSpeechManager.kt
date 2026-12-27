@@ -154,10 +154,10 @@ class TextToSpeechManager : TextToSpeech.OnInitListener {
     private fun savedAppLanguageTag(): String? = runCatching {
         appContext
             ?.getSharedPreferences(
-                com.ai.assistance.quro.ui.settings.PREF_APPEARANCE,
+                com.ai.assistance.quro.prefs.AppearanceKeys.PREF_APPEARANCE,
                 Context.MODE_PRIVATE,
             )
-            ?.getString(com.ai.assistance.quro.ui.settings.KEY_LANGUAGE, "")
+            ?.getString(com.ai.assistance.quro.prefs.AppearanceKeys.KEY_LANGUAGE, "")
             ?.takeIf { it.isNotBlank() }
     }.getOrNull()
 

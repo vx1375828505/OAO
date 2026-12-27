@@ -380,20 +380,8 @@ fun ruleScopeSummary(rule: ThinkingRule): String = when (val s = rule.scope) {
     is ThinkingRule.Scope.ModelPattern -> s.pattern
 }
 
-fun wireFormatSummary(fmt: ThinkingWireFormat?): String = when (fmt) {
-    null -> "no opinion"
-    is ThinkingWireFormat.OmitEverything -> "send nothing"
-    is ThinkingWireFormat.ReasoningEffort -> "reasoning_effort" + (fmt.offValue?.let { " · off = $it" } ?: "")
-    is ThinkingWireFormat.ReasoningEffortNested -> "reasoning.effort" + (fmt.offValue?.let { " · off = $it" } ?: "")
-    is ThinkingWireFormat.DeepSeekSibling -> "thinking + reasoning_effort"
-    is ThinkingWireFormat.QwenDual -> "enable_thinking + budget"
-    is ThinkingWireFormat.AnthropicThinking -> "anthropic thinking"
-    is ThinkingWireFormat.GeminiBudget -> "thinkingBudget · floor ${fmt.floor}"
-    is ThinkingWireFormat.GeminiThinkingLevel -> "thinkingLevel"
-    is ThinkingWireFormat.BooleanToggle -> "boolean toggle · ${fmt.path}"
-    is ThinkingWireFormat.ExtraBodyToggle -> "extra_body toggle · ${fmt.path}"
-    is ThinkingWireFormat.CustomPath -> "custom path · ${fmt.path}"
-}
+fun wireFormatSummary(fmt: ThinkingWireFormat?): String =
+    com.ai.assistance.quro.provider.thinking.wireFormatSummary(fmt)
 
 /** "sample-model → rule #N "label"" — the resolution trace shown under the section. */
 fun resolveHitDescription(

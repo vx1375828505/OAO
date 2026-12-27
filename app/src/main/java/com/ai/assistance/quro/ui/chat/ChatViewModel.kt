@@ -683,7 +683,7 @@ class ChatViewModel(
          * Auto-retry backoff schedule (seconds). Mirrors iOS retryDelays, scaled to task spec: 1s → 2s → 4s.
          * Also the voice correction's same-model retries (CorrectionFallback), so the two agree.
          */
-        internal val AUTO_RETRY_DELAYS_SEC = intArrayOf(1, 2, 4)
+        internal val AUTO_RETRY_DELAYS_SEC = com.ai.assistance.quro.provider.AutoRetryDelays.SEC
 
         /**
          * Factory for use with `viewModel(factory = ...)`. Binds the ChatViewModel
@@ -10395,7 +10395,11 @@ class ChatViewModel(
     private fun markRunOutcomeForNotification(sid: String) {
         val outcome = com.ai.assistance.quro.notification.BackgroundTurnOutcome.decide(
             streamError = false,
-            turnError = com.ai.assistance.quro.notification.BackgroundTurnOutcome.currentTurnError(_messages.value) != null,
+            turnError = com.ai.assistance.quro.notification.BackgroundTurnOutcome.currentTurnError(
+                _messages.value.map {
+                    com.ai.assistance.quro.notification.BackgroundTurnOutcome.TurnMessage(it.role, it.isQueued, it.error)
+                },
+            ) != null,
             canResume = _canResume.value,
             userStopped = false,
         )

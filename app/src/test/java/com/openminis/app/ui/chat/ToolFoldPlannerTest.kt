@@ -310,8 +310,8 @@ class ToolFoldPlannerTest {
         assertTrue(app.contains("mutableStateOf(prefs.getBoolean(KEY_FOLD_TOOLS, FOLD_TOOLS_DEFAULT))"))
         val reg = ProductionSources.read("config/ConfigBuiltins.kt")
         val entry = reg.substringAfter("path = \"chat.foldTools\"").substringBefore(")")
-        assertTrue(entry.contains("key = com.ai.assistance.quro.ui.settings.KEY_FOLD_TOOLS"))
-        assertTrue(entry.contains("defaultValue = com.ai.assistance.quro.ui.settings.FOLD_TOOLS_DEFAULT"))
+        assertTrue(entry.contains("key = AppearanceKeys.KEY_FOLD_TOOLS"))
+        assertTrue(entry.contains("defaultValue = AppearanceKeys.FOLD_TOOLS_DEFAULT"))
     }
 
     @Test

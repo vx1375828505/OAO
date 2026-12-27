@@ -90,8 +90,8 @@ class StopConfirmPolicyTest {
         val builtins = ProductionSources.read("config/ConfigBuiltins.kt")
         val field = builtins.substringAfter("path = \"chat.confirmBeforeStopping\"").substringBefore("\n        )")
         assertTrue(field.contains("prefs = appearancePrefs"))
-        assertTrue(field.contains("key = com.ai.assistance.quro.ui.chat.StopConfirmPolicy.SETTINGS_KEY"))
-        assertTrue(field.contains("defaultValue = com.ai.assistance.quro.ui.chat.StopConfirmPolicy.DEFAULT_ENABLED"))
+        assertTrue(field.contains("key = AppearanceKeys.KEY_CONFIRM_BEFORE_STOPPING"))
+        assertTrue(field.contains("defaultValue = AppearanceKeys.CONFIRM_BEFORE_STOPPING_DEFAULT"))
     }
 
     @Test

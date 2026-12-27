@@ -214,7 +214,7 @@ class ThinkingRulesCollection(
         d["wire_format"]?.let { wf ->
             val fmt = runCatching { ThinkingRuleCoding.decodeWireFormat(jsonStringFromConfigValue(wf)) }.getOrNull()
             if (fmt != null) {
-                lines.add(ReadableLine("Request format: %@", listOf(ReadableArg.Text(com.ai.assistance.quro.ui.settings.wireFormatSummary(fmt)))))
+                lines.add(ReadableLine("Request format: %@", listOf(ReadableArg.Text(com.ai.assistance.quro.provider.thinking.wireFormatSummary(fmt)))))
             }
         }
         return lines
@@ -240,7 +240,7 @@ class ThinkingRulesCollection(
         if (v == ConfigValue.Null || (v is ConfigValue.Str && v.value.isBlank())) return ReadableArg.Key("(none)")
         val fmt = runCatching { ThinkingRuleCoding.decodeWireFormat(jsonStringFromConfigValue(v)) }.getOrNull()
             ?: return ConfigReadableRenderer.genericPhrase(v)
-        return ReadableArg.Text(com.ai.assistance.quro.ui.settings.wireFormatSummary(fmt))
+        return ReadableArg.Text(com.ai.assistance.quro.provider.thinking.wireFormatSummary(fmt))
     }
 
     // ---- JSON <-> ConfigValue bridge ----

@@ -30,8 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.quro.R
+import com.ai.assistance.quro.agent.runtime.CollabFeed
 import com.ai.assistance.quro.agent.runtime.TaskBoard
-import com.ai.assistance.quro.data.db.AppDatabase
 import com.ai.assistance.quro.ui.settings.SettingsScaffold
 import java.text.DateFormat
 import java.util.Date
@@ -69,15 +69,12 @@ fun NovelTaskBoardScreen(
         isLoading = true
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                val dao = AppDatabase.getInstance(context.applicationContext).agentRuntimeDao()
-                val tasks = dao.recentTasks(TaskBoard.DEFAULT_LIMIT)
-                val events = if (tasks.isEmpty()) emptyList()
-                else dao.eventsOfTypes(TaskBoard.CARD_EVENT_TYPES, tasks.map { it.id })
-                TaskBoard.latestPerTask(TaskBoard.cards(tasks, events))
+                CollabFeed.loadBoard(CollabFeed.dao(context), startOfTodayMillis())
             }
         }
-        cards = result.getOrDefault(emptyList())
-        carryOver = TaskBoard.carryOver(cards, startOfTodayMillis())
+        val snapshot = result.getOrNull()
+        cards = snapshot?.cards.orEmpty()
+        carryOver = snapshot?.carryOver.orEmpty()
         loadError = result.exceptionOrNull()?.let { it.message ?: it.toString() }
         isLoading = false
     }

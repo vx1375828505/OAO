@@ -245,9 +245,9 @@ class ChatRepository(internal val dao: ChatDao) {
 
     /** [T-autogroup-folder-titles] Group id → newest member activity and newest-first titles. */
     internal suspend fun recentSessionTitlesByFolder(
-        perFolder: Int = com.ai.assistance.quro.ui.chat.FolderOfferFormat.FETCH_PER_FOLDER,
-    ): Map<String, com.ai.assistance.quro.ui.chat.FolderOfferFormat.Recent> =
-        com.ai.assistance.quro.ui.chat.FolderOfferFormat.group(dao.titledFolderMembers(), perFolder)
+        perFolder: Int = com.ai.assistance.quro.data.repository.FolderOfferFormat.FETCH_PER_FOLDER,
+    ): Map<String, com.ai.assistance.quro.data.repository.FolderOfferFormat.Recent> =
+        com.ai.assistance.quro.data.repository.FolderOfferFormat.group(dao.titledFolderMembers(), perFolder)
 
     /**
      * Move sessions into a group, or out of one when [folderId] is null.
@@ -1028,7 +1028,7 @@ class ChatRepository(internal val dao: ChatDao) {
             // the attachment captions used to show in the list as raw text.
             // [T-md-inline-html] <br> → space, whitelisted style tags out, before
             // the regexes below and code-aware (code keeps its `<br>`).
-            return com.ai.assistance.quro.ui.markdown.InlineHtmlTags.stripForPreview(InternalTags.stripForPreview(raw))
+            return com.ai.assistance.quro.markdown.InlineHtmlTags.stripForPreview(InternalTags.stripForPreview(raw))
                 .replace(Regex("[\r\n]+"), " ")      // newlines → space
                 .replace(Regex("#{1,6}\\s"), "")      // headings: ## Title → Title
                 .replace(Regex("\\*{1,3}|_{1,3}"), "")// bold/italic markers

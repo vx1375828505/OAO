@@ -258,6 +258,11 @@ class MinisApp : Application(), ImageLoaderFactory {
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // [T-layer-decouple] Data/config/sandbox talk to the chat runtime
+        // through SessionRuntime, not by importing ui.chat.
+        com.ai.assistance.quro.data.session.SessionRuntime.bind(
+            com.ai.assistance.quro.ui.chat.ChatSessionRuntime,
+        )
         // [T-oauth-wait-fgs] Before anything can start an OAuth callback server:
         // gives it a context to keep the process out of the freezer with.
         com.ai.assistance.quro.service.OAuthWaitKeepAlive.install(this)
