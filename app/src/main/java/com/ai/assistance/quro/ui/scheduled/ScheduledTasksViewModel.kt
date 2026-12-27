@@ -139,7 +139,7 @@ class ScheduledTasksViewModel(private val appContext: Context) : ViewModel() {
             sb.toString()
         }.getOrNull() ?: ""
         // [T-md-inline-html] <br> → space, whitelisted style tags out (code untouched).
-        return com.ai.assistance.quro.ui.markdown.InlineHtmlTags.stripForPreview(text)
+        return com.ai.assistance.quro.markdown.InlineHtmlTags.stripForPreview(text)
             .trim().replace('\n', ' ').take(80).ifBlank { "(empty)" }
     }
 

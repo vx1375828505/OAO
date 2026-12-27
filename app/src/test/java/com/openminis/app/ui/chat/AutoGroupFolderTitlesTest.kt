@@ -6,7 +6,8 @@ import com.ai.assistance.quro.data.db.AppDatabase
 import com.ai.assistance.quro.data.db.ChatSessionEntity
 import com.ai.assistance.quro.data.db.FolderMemberTitle
 import com.ai.assistance.quro.data.repository.ChatRepository
-import com.ai.assistance.quro.ui.chat.FolderOfferFormat.Recent
+import com.ai.assistance.quro.data.repository.FolderOfferFormat
+import com.ai.assistance.quro.data.repository.FolderOfferFormat.Recent
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals

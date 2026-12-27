@@ -205,7 +205,7 @@ object MarkdownClipboard {
     private fun stripInline(s: String): String {
         // [T-md-inline-html] <br> -> newline, paired style tags dropped (their
         // text kept), before the code unwrap below so `<br>` in code survives.
-        var t = com.ai.assistance.quro.ui.markdown.InlineHtmlTags.toPlain(s)
+        var t = com.ai.assistance.quro.markdown.InlineHtmlTags.toPlain(s)
         // Images: ![alt](url) → alt
         t = Regex("!\\[([^\\]]*)\\]\\([^)]*\\)").replace(t, "$1")
         // Links: [text](url) → text
@@ -235,7 +235,7 @@ object MarkdownClipboard {
         // [T-md-inline-html] <br> and paired whitelisted tags become real HTML;
         // every other `<` is escaped below and shows as text.
         val htmlTags = mutableListOf<String>()
-        work = com.ai.assistance.quro.ui.markdown.InlineHtmlTags.protectForHtml(work, htmlTags, HTML_TAG_MARK)
+        work = com.ai.assistance.quro.markdown.InlineHtmlTags.protectForHtml(work, htmlTags, HTML_TAG_MARK)
         work = escapeHtml(work)
         // Images: ![alt](url)
         work = Regex("!\\[([^\\]]*)\\]\\(([^)]+)\\)").replace(work) { m ->

@@ -1,5 +1,7 @@
 package com.ai.assistance.quro.ui.markdown
 
+import com.ai.assistance.quro.markdown.InlineHtmlTags
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
