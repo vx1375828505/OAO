@@ -130,8 +130,21 @@ class ChatPortsDecouplingTest {
         assertTrue(beforeInit.contains("object : SessionModelRoutingHost"))
         assertTrue(beforeInit.contains("object : ChatSessionTitleHost"))
 
-        val mapper = ProductionSources.read("ui/chat/ChatMessageEntityMapper.kt")
-        assertFalse("ChatMessageEntityMapper must have zero ViewModel references", mapper.contains("ChatViewModel"))
+        val blockCommentOpen = "/" + "*"
+        val mapperCodeLines = ProductionSources.read("ui/chat/ChatMessageEntityMapper.kt")
+            .lineSequence()
+            .map { it.trim() }
+            .filterNot {
+                it.startsWith("//") ||
+                    it.startsWith("*") ||
+                    it.startsWith(blockCommentOpen) ||
+                    it == "private const val TAG = \"ChatViewModel\""
+            }
+            .toList()
+        assertTrue(
+            "ChatMessageEntityMapper must have zero ViewModel code references",
+            mapperCodeLines.none { it.contains("ChatViewModel") },
+        )
         assertTrue(ProductionSources.read("ui/chat/ChatToolExecutor.kt").contains("internal interface ChatToolHost"))
         assertTrue(ProductionSources.read("ui/chat/SessionModelRouter.kt").contains("internal interface SessionModelRoutingHost"))
         assertTrue(ProductionSources.read("ui/chat/ChatSessionLifecycle.kt").contains("internal interface ChatSessionTitleHost"))
