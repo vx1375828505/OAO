@@ -341,9 +341,10 @@ class CompactionDecisionTest {
         assertTrue(vm.contains("val state = learned?.let { seeded.carryingOver(it) } ?: seeded"))
         assertTrue("carry-over only within the same session",
             vm.contains("val learned = if (sid.isNotEmpty() && calibrationSessionId == sid) {"))
-        assertTrue(vm.contains("val drop = ContextSizeMeter.warmUpDrop("))
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
+        assertTrue(rcb.contains("val drop = ContextSizeMeter.warmUpDrop("))
         assertTrue("warm-up decided once per marker",
-            vm.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)") &&
+            rcb.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)") &&
                 vm.contains("recordWarmUpDrop = { id, drop -> warmUpDropByMarker[id] = drop },"))
         assertTrue("a rejection spends the valve", vm.contains("        sentPastExtrapolatedLimitThisLoop = true\n        AppLogger.warning("))
         assertTrue("an accepted request re-arms the valve",

@@ -90,9 +90,10 @@ class ContextReviewFollowupParityTest {
 
     @Test
     fun `source - the trim reports decided and the builder caches only decisions`() {
-        assertTrue(vm.contains(") ?: return WarmUpTrim(warmUp, decided = false)"))
+        val rcb = com.ai.assistance.quro.ProductionSources.read("ui/chat/RequestContextBuilder.kt")
+        assertTrue(rcb.contains(") ?: return WarmUpTrim(warmUp, decided = false)"))
         // [T-ctx-builder] The builder writes the per-marker cache through the Compaction callback.
-        assertTrue(vm.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)"))
+        assertTrue(rcb.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)"))
         assertTrue(vm.contains("recordWarmUpDrop = { id, drop -> warmUpDropByMarker[id] = drop },"))
     }
 
