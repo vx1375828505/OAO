@@ -30,8 +30,8 @@ object UsageReportLoader {
 
     suspend fun load(
         chatRepository: ChatRepository,
-        query: UsageReportQuery,
-        fresh: Boolean = false,
+        query: UsageQuery,
+        fresh: Boolean = true,
     ): UsageReport = load(chatRepository.dao, query, fresh = fresh)
 
     /**

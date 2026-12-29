@@ -21,7 +21,7 @@ data class NovelModelOption(
 data class NovelSessionSnapshot(
     val id: String,
     val title: String?,
-    val modelId: String?,
+    val modelId: String,
     val memoryEnabled: Boolean,
 )
 
