@@ -82,12 +82,8 @@ class ChatPortsDecouplingTest {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T> unsafeAllocate(cls: Class<T>): T {
-        val f = sun.misc.Unsafe::class.java.getDeclaredField("theUnsafe")
-        f.isAccessible = true
-        val unsafe = f.get(null) as sun.misc.Unsafe
-        return unsafe.allocateInstance(cls) as T
-    }
+    private fun <T> unsafeAllocate(cls: Class<T>): T =
+        com.ai.assistance.quro.imagerepro.ImageRealFixtures.allocate(cls) as T
 
     private fun fakeProvider(modelId: String = "fake-model"): LLMProvider = object : LLMProvider {
         override val name: String = "Fake"

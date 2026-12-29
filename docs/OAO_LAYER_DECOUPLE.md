@@ -89,7 +89,7 @@
    - 承载 `toChatMessages`（`toolResult` 回填、工具耗时恢复、取消标记判定、连续 assistant 回合折叠与空载体/报错载体筛选）、`stripSystemReminders`、`stripAttachedFilesXml`、`extractPartialStringValue`、`friendlyToolTitle` 与 `parseToolParams`。
 3. **模型分组与回退路由：`SessionModelRoutingHost` + `SessionModelRouter.kt`（433 行）**
    - 抽离 `restoreFromBinding`、`resolveProviderFromGroup`、`applyNewChatDefaultModel`、`applyGroupSelection`、`prepareEntryPick`/`commitEntryPick`、`persistBinding`、`buildFallbackProviders`、`unavailableGroupMembers`、`resolveNextFallbackProvider` 与 `adoptLoopFallbackBinding`（保持用户中途切模型 `fallbackMayRebindSession` 保护与 `EntryPick` 实例凭据校验不变）。
-4. **会话生命周期与标题生成：`ChatSessionLifecycle.kt`（577 行）**
+4. **会话生命周期与标题生成：`ChatSessionLifecycle.kt`（578 行）**
    - `DraftResourceMigrator`：草稿 `__new__` 升格真实会话后的图片媒体与浏览器产物目录迁移。
    - `CompactMarkerRestorer`：Phase 2.5 压缩标记锚定（`anchorByCreatedAt`）、v1→v2 自愈写回（`rewriteMarkerForHeal`）与消息灰化分隔线插入（`applyGraying`）。
    - `ChatSessionTitleHost` + `ChatSessionTitleRunner`：标题与自动分组候选行走、`parseTitleResponse` 解析及首条用户消息兜底回写。
@@ -97,4 +97,4 @@
 ### 6.2 兼容性与单测护栏
 - **构造顺序与 Unsafe/反射兼容**：`toolExecutor`、`modelRouter`、`titleRunner` 在 `ChatViewModel.kt` 中均以 `by lazy` 声明在 `init {}` 之前，符合 `ViewModelInitOrderTest`；`visionPlaceholderFor` 与 `persistBrowserArtifact`/`linuxPathToMinisURL` 保留兼容委托供 `ImageRealInvarianceTest` 与 `CtxInvarianceTest` 的 `Unsafe`/反射调用命中。
 - **源码守卫同步迁移（不降强度）**：同步将 `ShellStopBeforeStartTest`、`StopLateWriteTest`、`ShellParityFixesTest`、`Review0923A11yHelperSessionTest`、`ImageRealFactsTest`、`ToolDurationPersistTest`、`UsageCapsuleLiveStampTest`、`FallbackRespectsUserSwitchTest`、`SwitchModelGhostRetryTest`、`FallbackTriggerClassificationTest`、`GroupResolveCredentialFilterTest`、`TitleCandidatesTest`、`AutoGroupFolderTitlesTest`、`ChatTitleFollowsStoreTest`、`GlobalShellThrottleTest`、`SkillScanParityTest`、`UserAskCenterTest`、`UserAskDeferredDeliveryTest`、`UserAskRecoveryTest`、`UserAskReviewFixesTest`、`OpenCodeSessionHeaderTest`、`ProviderEntryRulesTest`、`ErrorPersistCurrentTurnTest` 对迁移片段的断言改指向对应新文件，维持全部原有契约与数量断言。
-- **新增解耦行为单测**：新增 [`ChatPortsDecouplingTest.kt`](file:///home/antigravity/vx1375828505/OAO/app/src/test/java/com/openminis/app/ui/chat/ChatPortsDecouplingTest.kt)（592 行），以假宿主端口 + Room 内存库验证实体折叠与耗时还原、压缩标记 v1→v2 自愈、标题 JSON/半截正则/纯文本降级解析、记忆工具门禁与记录、`SessionModelRouter` 不可用成员跳过与用户中途切模型不覆盖绑定等真实逻辑。
+- **新增解耦行为单测**：新增 `app/src/test/java/com/openminis/app/ui/chat/ChatPortsDecouplingTest.kt`（588 行），以假宿主端口 + Room 内存库验证实体折叠与耗时还原、压缩标记 v1→v2 自愈、标题 JSON/半截正则/纯文本降级解析、记忆工具门禁与记录、`SessionModelRouter` 不可用成员跳过与用户中途切模型不覆盖绑定等真实逻辑。
