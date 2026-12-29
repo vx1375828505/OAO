@@ -171,12 +171,12 @@ class ImageUploadFormatTest {
     }
 
     @Test fun `first send labels the part by its encoded bytes`() {
-        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        // [T-image-real-tests] The per-image ingest moved into ChatAttachmentIngest.ingestImage
-        // (same file), where the attachment's MIME is the `mimeType` parameter.
-        assertTrue(vm.contains("val inferenceMime = ImageBudget.sniffFormat(inferenceBytes).mimeType ?: mimeType"))
-        assertTrue(vm.contains("LLMMessage.ImagePart(inferenceBytes, inferenceMime, linuxPath = linuxPath)"))
-        assertFalse(vm.contains("LLMMessage.ImagePart(inferenceBytes, attachment.mimeType"))
-        assertFalse(vm.contains("LLMMessage.ImagePart(inferenceBytes, mimeType"))
+        val ingest = ProductionSources.read("ui/chat/ChatAttachmentIngest.kt")
+        // [T-image-real-tests] The per-image ingest moved into ChatAttachmentIngest.ingestImage,
+        // where the attachment's MIME is the `mimeType` parameter.
+        assertTrue(ingest.contains("val inferenceMime = ImageBudget.sniffFormat(inferenceBytes).mimeType ?: mimeType"))
+        assertTrue(ingest.contains("LLMMessage.ImagePart(inferenceBytes, inferenceMime, linuxPath = linuxPath)"))
+        assertFalse(ingest.contains("LLMMessage.ImagePart(inferenceBytes, attachment.mimeType"))
+        assertFalse(ingest.contains("LLMMessage.ImagePart(inferenceBytes, mimeType"))
     }
 }

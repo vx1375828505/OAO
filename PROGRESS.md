@@ -1,5 +1,7 @@
 # 📌 项目进度 · PROGRESS
 
+> [T-layer-decouple] 分层解耦第四轮 · cursor/oao-layer-decouple-a76c · 基线 #73 `0e61c820`（接在 `43efb11` 之后）。① `core/novel` 通过 `NovelHostPort` / `NovelHostRuntime` 与 `AppNovelHostPort` 彻底剥离 `MinisApp`、`HeadlessChatRunner`、`ChatViewModel`、`ChatDao` 及 Compose `FontFamily`（移回 `ui/novel/NovelMotion.kt`），并补 `NovelHostPortTest` 假实现真跑单测；② `ChatRepository` 与 `CollabFeed` 补齐显式仓库/上下文入口，清除 `ui/` 全目录及 `ChatViewModel` 全部 `ChatDao` / `.dao` / `CollabFeed.dao` 直连；③ 从 `ChatViewModel.kt` 拆出 `ChatPartsJson.kt`、`ChatHistoryRebuild.kt`、`ChatAttachmentIngest.kt`、`RequestContextBuilder.kt`、`BrowserArtifacts.kt`、`ToolResultWrap.kt` 共 6 个独立文件（21047 行降至 19309 行），并同步迁移对应 12 个单测的源码断言目标；④ 加固 `LayerBoundaryTest`（静态扫描 `ui/` 禁碰 `ChatDao`/`AppDatabase`/`.dao`，`core/novel/` 禁碰 `MinisApp`/`debug`/`ui`/Compose/DAO）。#73 分支经核查（`SessionTabStrip` 减动效、`MoreToolsScreen`、`NovelProjectsScreen`、`RoomScreen`、`StorageManagementScreen`）保留未动。未改产品设计、权限、数据格式、包名、签名。本机不能编译，推远端待 CI 验证；真机未测。草稿 PR，未合并、未发版。
+
 > [T-layer-decouple] 分层解耦第三轮 · cursor/oao-layer-decouple-a76c · 基线 #73 `0e61c820`。依赖图见 `docs/OAO_LAYER_DECOUPLE.md`。前两轮已拆反向 UI 依赖。第三轮：作品页跨天接续、子会话恢复改走 `CollabFeed`；备份恢复改走 `BackupImporter.open`。界面不再直接打开 `AppDatabase`。未改产品设计、权限、数据格式、包名、签名。#73 分支未动。本机不能编译，以 CI 为准。真机未测。草稿 PR，未合并、未发版。
 
 > [T-ui-rework] 续作 · cursor/oao-ui-rework-dd74。写作群改为平图标、成员正文 14sp/23sp、输入卡平底细边；设置和更多改为通栏行，去掉彩色圆标和内缩卡片；小说分组和书架去掉玻璃卡片。手机聊天顶栏改为平底 48dp。会话标签下划线按系统减少动效展开。设置分割线改回 CodexHostChrome 细线。功能、数据、包名、签名未动。本机无模拟器，真机对照未做。未合并、未发版。

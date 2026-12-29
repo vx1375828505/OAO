@@ -222,7 +222,8 @@ class ScheduledPreemptiveInsertTest {
         assertFalse(inject.contains("role = LLMMessage.Role.ASSISTANT"))
         // [T-ctx-builder] The note is appended by ChatAttachmentIngest.queuedHistoryMessage.
         assertTrue(inject.contains("interruptReminder = if (scheduledInsert) null else ChatMessage.QUEUED_INTERRUPT_REMINDER_TEXT,"))
-        assertTrue(vm.contains("contentParts = if (interruptReminder == null) body else body + AgentContentPart.Text(interruptReminder),"))
+        val ingest = ProductionSources.read("ui/chat/ChatAttachmentIngest.kt")
+        assertTrue(ingest.contains("contentParts = if (interruptReminder == null) body else body + AgentContentPart.Text(interruptReminder),"))
         // Its prefill still re-arms the scripted turn after the injection.
         assertTrue(vm.contains("scriptedTurnFor(handled.prefill)?.let { pendingScriptedTurn = it }"))
     }

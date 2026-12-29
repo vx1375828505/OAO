@@ -193,10 +193,10 @@ object NovelPacks {
 
     /** 把这本书装过的包的流派技能，在 [sessionId] 这段对话里打开。返回打开的技能数。 */
     fun applyToSession(context: Context, projectDir: File, sessionId: String, packs: List<Pack> = installed(projectDir)): Int {
-        val app = context.applicationContext as? com.ai.assistance.quro.MinisApp ?: return 0
+        val host = NovelHostRuntime.portOrNull() ?: return 0
         var n = 0
         for (id in packs.flatMap { it.skillIds }.distinct()) {
-            app.skillRepository.setSessionOverride(sessionId, id, true)
+            host.setSkillSessionOverride(sessionId, id, true)
             n++
         }
         return n

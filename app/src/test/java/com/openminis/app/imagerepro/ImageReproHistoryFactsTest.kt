@@ -24,11 +24,18 @@ import org.junit.Test
 class ImageReproHistoryFactsTest {
 
     private val vm by lazy { ProductionSources.read("ui/chat/ChatViewModel.kt") }
+    private val partsJson by lazy { ProductionSources.read("ui/chat/ChatPartsJson.kt") }
+    private val rebuildSrc by lazy { ProductionSources.read("ui/chat/ChatHistoryRebuild.kt") }
+    private val ingestSrc by lazy { ProductionSources.read("ui/chat/ChatAttachmentIngest.kt") }
+    private val artifactsSrc by lazy { ProductionSources.read("ui/chat/BrowserArtifacts.kt") }
+    private val toolWrapSrc by lazy { ProductionSources.read("ui/chat/ToolResultWrap.kt") }
 
     private fun fn(signature: String): String {
-        val start = vm.indexOf(signature)
-        assertTrue("anchor missing: $signature", start >= 0)
-        return vm.substring(start).substringBefore("\n    }\n")
+        val hit = listOf(partsJson, rebuildSrc, ingestSrc, artifactsSrc, toolWrapSrc, vm)
+            .firstOrNull { it.contains(signature) }
+            ?: error("anchor missing: $signature")
+        val start = hit.indexOf(signature)
+        return hit.substring(start).substringBefore("\n    }\n")
     }
 
     private fun assertOrdered(src: String, vararg anchors: String) {
@@ -49,7 +56,7 @@ class ImageReproHistoryFactsTest {
             "if (path != null) add(AgentContentPart.Text(\"[attached image: \$path]\"))",
             "add(AgentContentPart.ImageData(part.data, part.mimeType, linuxPath = path",
             "if (note != null) add(AgentContentPart.Text(note))")
-        assertOrdered(vm,
+        assertOrdered(ingestSrc,
             "addModelImage(userContentParts, part, imageUploadPaths.getOrNull(idx), imageModelNotes.getOrNull(idx), visionPlaceholderFor)",
             "imageParts = imageParts,",
             "contentParts = userContentParts,")
@@ -93,7 +100,7 @@ class ImageReproHistoryFactsTest {
 
     /** (A) P-a2 / S7: live tool results carry the image; persistence writes text only; reload restores text only. */
     @Test fun `P-a2 tool images reach the live history but are neither persisted nor rebuilt`() {
-        assertTrue("live: the tool's image goes into the ToolResult", vm.contains("imageData = result.imageData,"))
+        assertTrue("live: the tool's image goes into the ToolResult", toolWrapSrc.contains("imageData = result.imageData,"))
         val persist = fn("    fun toolResultPartsJson(")
         val json = persist.substringAfter("append(\"\"\"").substringBefore("\"\"\")")
         assertTrue(json.contains("\"type\":\"toolResult\""))
@@ -143,7 +150,7 @@ class ImageReproHistoryFactsTest {
 
     /** (A) N1: the "[attached image: <path>]" caption is built live, never persisted, never rebuilt. */
     @Test fun `N1 attached-image caption exists only on the live turn`() {
-        val persisted = fn("    fun buildUserPartsJson(")
+        val persisted = partsJson.substringAfter("    fun buildUserPartsJson(").substringBefore("\n    }\n")
         assertFalse(persisted.contains("attached image"))
         assertTrue(persisted.contains("parts.addAll(mediaRefPartsJson)"))
         val rebuild = fn("    fun toLLMMessage(")
@@ -161,7 +168,7 @@ class ImageReproHistoryFactsTest {
      * image and a normally sent image are built by the same two functions.
      */
     @Test fun `S6 every send path builds images through the same two functions`() {
-        val calls = Regex("addModelImage\\((userContentParts|combinedParts),").findAll(vm).count()
+        val calls = Regex("addModelImage\\((userContentParts|combinedParts),").findAll(ingestSrc).count()
         val prepares = Regex(Regex.escape("val prepared = prepareUserAttachments(")).findAll(vm).count()
         println("[REPRO] S6 addModelImage call sites=$calls prepareUserAttachments call sites=$prepares")
         assertTrue("both send paths build images through addModelImage (found $calls)", calls >= 2)
@@ -184,7 +191,7 @@ class ImageReproHistoryFactsTest {
         assertTrue(prepare.contains("ChatAttachmentIngest.ingestImage(\n                    rawBytes,"))
         assertTrue(prepare.contains("size = rawBytes.size.toLong()"))
         assertFalse(prepare.contains("writeBytes(inferenceBytes)"))
-        val artifacts = vm.substringAfter("internal object BrowserArtifacts {")
+        val artifacts = artifactsSrc.substringAfter("internal object BrowserArtifacts {")
         assertTrue(artifacts.contains("val persistPath = persist(filename, raw)"))
         assertFalse(artifacts.contains("persist(filename, inferenceBytes)"))
         val manager = ProductionSources.read("browser/BrowserUseManager.kt")
@@ -196,7 +203,7 @@ class ImageReproHistoryFactsTest {
 
     /** (A) N3: the persisted screenshot name has 1-second resolution, so two shots in one second share a file. */
     @Test fun `N3 two screenshots in the same second overwrite one persisted file`() {
-        val artifacts = vm.substringAfter("internal object BrowserArtifacts {")
+        val artifacts = artifactsSrc.substringAfter("internal object BrowserArtifacts {")
         assertTrue(artifacts.contains("val filename = \"screenshot_\${clockMs() / 1000}.jpg\""))
         val persist = artifacts.substringAfter("fun persist(").substringBefore("\n    }\n")
         assertTrue(persist.contains("file.writeBytes(data)"))

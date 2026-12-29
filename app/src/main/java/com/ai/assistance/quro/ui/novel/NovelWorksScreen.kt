@@ -102,7 +102,7 @@ fun NovelWorksScreen(
         carryOverCount = withContext(Dispatchers.IO) {
             runCatching {
                 com.ai.assistance.quro.agent.runtime.CollabFeed.carryOverCount(
-                    com.ai.assistance.quro.agent.runtime.CollabFeed.dao(context),
+                    context,
                     startOfTodayMillis(),
                 )
             }.getOrDefault(0)
@@ -114,7 +114,7 @@ fun NovelWorksScreen(
         isSessionLoading = true
         val chat = (context.applicationContext as? MinisApp)?.chatRepositoryOrNull
         sessionChoices = withContext(Dispatchers.IO) {
-            chat?.dao?.listSessions()
+            chat?.listSessions()
                 ?.filterNot { it.isChild }
                 ?.sortedByDescending { it.updatedAt }
                 ?.take(30)

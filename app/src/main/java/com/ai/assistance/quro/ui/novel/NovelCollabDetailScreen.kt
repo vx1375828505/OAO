@@ -83,7 +83,7 @@ fun NovelCollabDetailScreen(
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val repo = (context.applicationContext as? MinisApp)?.chatRepositoryOrNull
-                CollabFeed.loadDetail(CollabFeed.dao(context), taskId) { sid ->
+                CollabFeed.loadDetail(context, taskId) { sid ->
                     repo?.loadMessages(sid)?.map { CollabLog.Msg(it.role, it.partsJson, it.createdAt) }.orEmpty()
                 }
             }
@@ -104,7 +104,7 @@ fun NovelCollabDetailScreen(
         sending = true
         val r = withContext(Dispatchers.IO) {
             runCatching {
-                CollabFeed.insertUserNote(CollabFeed.dao(context), c, text)
+                CollabFeed.insertUserNote(context, c, text)
             }
         }
         sending = false

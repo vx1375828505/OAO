@@ -674,6 +674,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         // constructor arguments. Setting it early keeps a failure in a
         // late, non-UI subsystem from permanently locking the user out
         // of an app whose UI dependencies are in fact ready.
+        com.ai.assistance.quro.core.novel.NovelHostRuntime.bind(AppNovelHostPort(this))
         subsystemsInitialized = true
         // [T-update-channels] Automatic update checks on each return to the
         // foreground, throttled (24 h stable / 6 h beta); off on store builds.

@@ -1,8 +1,7 @@
 package com.ai.assistance.quro.core.novel.handoff
 
 import android.content.Context
-import com.ai.assistance.quro.MinisApp
-import com.ai.assistance.quro.debug.HeadlessChatRunner
+import com.ai.assistance.quro.core.novel.NovelHostRuntime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,17 +19,15 @@ object HandoffRuntime {
 
     /** 交接给 [entryId] 对应的模型，返回新对话的 id。源对话没有已完成的轮次时报错。 */
     suspend fun handoff(context: Context, sourceSessionId: String, entryId: String): String = withContext(Dispatchers.IO) {
-        val app = context.applicationContext as MinisApp
-        val repo = app.chatRepository
-        val source = repo.dao.getSession(sourceSessionId) ?: error("找不到这段对话")
-        val entry = app.providerRepository.allVisibleEntries().firstOrNull { it.id == entryId }
-            ?: error("这个模型用不了了，换一个试试")
-        val rows = repo.loadMessages(sourceSessionId)
-        val turns = HandoffPack.turnsOf(rows.map { it.role to HeadlessChatRunner.extractText(it.partsJson) })
+        val host = NovelHostRuntime.port()
+        val source = host.getSession(sourceSessionId) ?: error("找不到这段对话")
+        val toModel = host.modelDisplayName(entryId) ?: error("这个模型用不了了，换一个试试")
+        val targetModelId = host.modelBaseId(entryId) ?: error("这个模型用不了了，换一个试试")
+        val rows = host.loadSessionTextRows(sourceSessionId)
+        val turns = HandoffPack.turnsOf(rows.map { it.role to it.text })
         require(turns.isNotEmpty()) { "这段对话还没有写完的一轮，没法交接" }
         val fromModel = rows.lastOrNull { it.role == "assistant" && !it.modelDisplayName.isNullOrBlank() }?.modelDisplayName
             ?: source.modelId
-        val toModel = entry.model.displayName
         val title = source.title?.takeIf { it.isNotBlank() } ?: "未命名对话"
         val pack = HandoffPack.build(
             sourceSessionId = sourceSessionId,
@@ -39,25 +36,24 @@ object HandoffRuntime {
             toModel = toModel,
             turns = turns,
         )
-        val target = repo.createSession(
-            modelId = entry.baseModel.id,
+        val targetId = host.createSession(
+            modelId = targetModelId,
             title = HandoffNames.targetTitle(title),
-            memoryEnabled = source.memoryEnabled == 1,
+            memoryEnabled = source.memoryEnabled,
         )
-        HeadlessChatRunner.applyModelOverride(app, target.id, entry.id, null)
+        host.applyModelOverride(targetId, entryId, null)
         // 发出去就返回，不等模型回完：新对话打开后能看到它在回。
         scope.launch {
             runCatching {
-                HeadlessChatRunner.prompt(
-                    context = app,
-                    sessionId = target.id,
+                host.prompt(
+                    sessionId = targetId,
                     text = HandoffPack.firstPrompt(pack.text),
                     wait = false,
                     timeoutMs = 600_000L,
                 )
             }
         }
-        target.id
+        targetId
     }
 }
 

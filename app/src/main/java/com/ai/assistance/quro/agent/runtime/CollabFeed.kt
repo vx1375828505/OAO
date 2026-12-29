@@ -27,6 +27,11 @@ object CollabFeed {
         AppDatabase.getInstance(context.applicationContext).agentRuntimeDao()
 
     suspend fun loadBoard(
+        context: Context,
+        startOfTodayMillis: Long,
+    ): BoardSnapshot = loadBoard(dao(context), startOfTodayMillis)
+
+    suspend fun loadBoard(
         dao: AgentRuntimeDao,
         startOfTodayMillis: Long,
     ): BoardSnapshot {
@@ -39,6 +44,12 @@ object CollabFeed {
         val cards = TaskBoard.latestPerTask(TaskBoard.cards(tasks, events))
         return BoardSnapshot(cards, TaskBoard.carryOver(cards, startOfTodayMillis))
     }
+
+    suspend fun loadDetail(
+        context: Context,
+        taskId: String,
+        loadMessages: suspend (String) -> List<CollabLog.Msg>,
+    ): DetailSnapshot = loadDetail(dao(context), taskId, loadMessages)
 
     suspend fun loadDetail(
         dao: AgentRuntimeDao,
@@ -58,12 +69,24 @@ object CollabFeed {
     }
 
     suspend fun carryOverCount(
+        context: Context,
+        startOfTodayMillis: Long,
+    ): Int = carryOverCount(dao(context), startOfTodayMillis)
+
+    suspend fun carryOverCount(
         dao: AgentRuntimeDao,
         startOfTodayMillis: Long,
     ): Int {
         val tasks = dao.recentTasks(TaskBoard.DEFAULT_LIMIT)
         return TaskBoard.carryOver(TaskBoard.cards(tasks, emptyList()), startOfTodayMillis).size
     }
+
+    suspend fun insertUserNote(
+        context: Context,
+        card: TaskBoard.Card,
+        text: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ) = insertUserNote(dao(context), card, text, nowMillis)
 
     suspend fun insertUserNote(
         dao: AgentRuntimeDao,
@@ -81,5 +104,27 @@ object CollabFeed {
                 createdAt = nowMillis,
             ),
         )
+    }
+
+    suspend fun findTaskForChild(
+        context: Context,
+        parentSessionId: String,
+        runSessionId: String,
+    ): AgentTaskEntity? = dao(context).tasksOfParent(parentSessionId, 200)
+        .firstOrNull { it.runSessionId == runSessionId }
+
+    suspend fun grantedToolsForResume(
+        context: Context,
+        parentSessionId: String,
+        toolUseId: String,
+    ): List<String>? {
+        val d = dao(context)
+        val rows = d.tasksOfParent(parentSessionId, 200).filter { it.parentToolUseId == toolUseId }
+        if (rows.isEmpty()) return null
+        val events = d.eventsOfTypes(
+            listOf(TaskBoard.EVENT_GRANT, ToolGrantHub.EVENT_TOOL_GRANT),
+            rows.map { it.id },
+        )
+        return TaskBoard.grantedToolsForResume(events)
     }
 }

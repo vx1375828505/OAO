@@ -429,12 +429,13 @@ class CompactToolPairingTest {
     @Test
     fun `drift guard - production sweep and provider caps still exist`() {
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
         assertTrue(vm.contains("private fun dropOrphanedToolParts(history: List<LLMMessage>): List<LLMMessage>"))
-        assertTrue("in-flight exemption removed?", vm.contains("if (part is AgentContentPart.ToolUse) orphanedUses.remove(com.ai.assistance.quro.provider.ToolPairing.key(part.id))"))
+        assertTrue("in-flight exemption removed?", rcb.contains("if (part is AgentContentPart.ToolUse) orphanedUses.remove(com.ai.assistance.quro.provider.ToolPairing.key(part.id))"))
         // [T-ctx-builder] The outgoing path is RequestContextBuilder.outbound (stage 1 + 2).
         assertTrue("sweep no longer on the outgoing path?",
             // [T-ctx-trim-ladder] The frozen trim runs between compaction and the sweep.
-            vm.contains("dropOrphanedToolParts(input.trim(compacted(input.history, input.compaction, input.keepRecentUserTurns, compactionTrace)), input.sessionId, orphanTrace)"))
+            rcb.contains("dropOrphanedToolParts(input.trim(compacted(input.history, input.compaction, input.keepRecentUserTurns, compactionTrace)), input.sessionId, orphanTrace)"))
         assertTrue(vm.contains("Tool execution was interrupted by an unexpected error."))
 
         val oai = ProductionSources.read("provider/openai/OpenAIProvider.kt")

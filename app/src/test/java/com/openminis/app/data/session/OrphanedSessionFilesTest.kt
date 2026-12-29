@@ -98,10 +98,10 @@ class OrphanedSessionFilesTest {
     fun `the page lists folders before reading ids and excludes sessions in use`() {
         val vm = ProductionSources.read("ui/settings/StorageUsageViewModel.kt")
         val scan = vm.substringAfter("private suspend fun scanOrphans()").substringBefore("fun previewOrphanCleanup")
-        assertTrue(scan.indexOf("orphans.listFolders()") in 0 until scan.indexOf("repo.dao.listSessions()"))
+        assertTrue(scan.indexOf("orphans.listFolders()") in 0 until scan.indexOf("repo.listSessions()"))
         assertTrue(scan.contains("sessionsInUse()"))
         val full = vm.substringAfter("private fun scanAll()").substringBefore("UiState(")
-        assertTrue(full.indexOf("orphans.listFolders()") in 0 until full.indexOf("repo.dao.listSessions()"))
+        assertTrue(full.indexOf("orphans.listFolders()") in 0 until full.indexOf("repo.listSessions()"))
         val clean = vm.substringAfter("fun cleanOrphans()").substringBefore("fun consumeOrphanResult")
         assertTrue("re-scans instead of trusting the preview", clean.contains("orphans.delete(scanOrphans())"))
         val preview = vm.substringAfter("fun previewOrphanCleanup").substringBefore("fun cleanOrphans")

@@ -111,9 +111,10 @@ class LayerBoundaryTest {
         assertTrue(
             ProductionSources.read("ui/novel/NovelWorksScreen.kt").contains("CollabFeed.carryOverCount"),
         )
-        assertTrue(
-            ProductionSources.read("ui/chat/ChatViewModel.kt").contains("CollabFeed.dao(context)"),
-        )
+        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
+        assertTrue(vm.contains("CollabFeed.findTaskForChild(context"))
+        assertTrue(vm.contains("CollabFeed.grantedToolsForResume(context"))
+        assertFalse("ChatViewModel must not call CollabFeed.dao", vm.contains("CollabFeed.dao("))
         assertTrue(
             ProductionSources.read("ui/settings/backup/BackupViewModel.kt")
                 .contains("BackupImporter.open(getApplication())"),
@@ -211,5 +212,141 @@ class LayerBoundaryTest {
         assertTrue(kernel.contains("MirrorRuntime.applyAllActiveMirrors(context)"))
         assertTrue(kernel.contains("MirrorRuntime.autoDetectOnceIfNeeded(context)"))
         assertFalse(kernel.contains("MirrorSpeedTestViewModel"))
+    }
+
+    @Test
+    fun `ui layer does not touch ChatDao AppDatabase or raw dao handles`() {
+        val root = ProductionSources.mainRoot()!!
+        val uiDir = java.io.File(root, "ui")
+        val daoCall = Regex("""\b(?:dao|agentRuntimeDao)\b\s*(?:\.|\()|\.(?:dao|agentRuntimeDao)\b""")
+        val bad = mutableListOf<String>()
+        uiDir.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
+            val code = stripKotlinComments(f.readText())
+            val rel = f.relativeTo(root).path
+            if (code.contains("com.ai.assistance.quro.data.db.ChatDao")) bad += "$rel (ChatDao import)"
+            if (code.contains("com.ai.assistance.quro.data.db.AppDatabase")) bad += "$rel (AppDatabase import)"
+            if (code.contains("CollabFeed.dao(")) bad += "$rel (CollabFeed.dao call)"
+            if (daoCall.containsMatchIn(code)) bad += "$rel (.dao access)"
+        }
+        assertTrue("UI layer direct DAO/DB access: $bad", bad.isEmpty())
+    }
+
+    @Test
+    fun `core novel stays isolated from MinisApp debug ui Compose and DAOs`() {
+        val root = ProductionSources.mainRoot()!!
+        val novelDir = java.io.File(root, "core/novel")
+        val forbiddenImports = listOf(
+            "import com.ai.assistance.quro.MinisApp",
+            "import com.ai.assistance.quro.debug.",
+            "import com.ai.assistance.quro.ui.",
+            "import androidx.compose.",
+            "import com.ai.assistance.quro.data.db.",
+        )
+        val bad = mutableListOf<String>()
+        novelDir.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
+            val code = stripKotlinComments(f.readText())
+            val rel = f.relativeTo(root).path
+            for (imp in forbiddenImports) {
+                if (code.contains(imp)) bad += "$rel ($imp)"
+            }
+            if (Regex("""\bMinisApp\b|\bHeadlessChatRunner\b|\bChatViewModel\b|\bAppDatabase\b|\bChatDao\b""").containsMatchIn(code)) {
+                bad += "$rel (forbidden host/UI symbol)"
+            }
+            if (Regex("""\.dao\b""").containsMatchIn(code)) {
+                bad += "$rel (.dao access)"
+            }
+        }
+        assertTrue("core/novel boundary violations: $bad", bad.isEmpty())
+    }
+
+    @Test
+    fun `novel host runtime fails loudly when unbound and binds a fake port`() {
+        val prior = com.ai.assistance.quro.core.novel.NovelHostRuntime.portOrNull()
+        try {
+            com.ai.assistance.quro.core.novel.NovelHostRuntime.resetForTest()
+            assertFalse(com.ai.assistance.quro.core.novel.NovelHostRuntime.isBound())
+            assertEquals(null, com.ai.assistance.quro.core.novel.NovelHostRuntime.portOrNull())
+            var threw = false
+            try {
+                com.ai.assistance.quro.core.novel.NovelHostRuntime.port()
+            } catch (_: IllegalStateException) {
+                threw = true
+            }
+            assertTrue("unbound NovelHostRuntime.port() must throw", threw)
+
+            val seen = mutableListOf<String>()
+            com.ai.assistance.quro.core.novel.NovelHostRuntime.bind(
+                object : com.ai.assistance.quro.core.novel.NovelHostPort {
+                    override fun isSkillEnabledForSession(skillId: String, sessionId: String): Boolean {
+                        seen += "check:$skillId:$sessionId"
+                        return true
+                    }
+
+                    override fun setSkillSessionOverride(sessionId: String, skillId: String, enabled: Boolean) {
+                        seen += "set:$sessionId:$skillId:$enabled"
+                    }
+
+                    override fun modelOptions() = emptyList<com.ai.assistance.quro.core.novel.NovelModelOption>()
+                    override fun visibleEntryIds() = emptyList<String>()
+                    override fun defaultPrimaryGroupId(): String? = null
+                    override fun defaultModelId() = "m1"
+                    override fun modelDisplayName(entryId: String): String? = null
+                    override fun modelBaseId(entryId: String): String? = null
+                    override suspend fun createSession(modelId: String, title: String?, memoryEnabled: Boolean, parentSessionId: String?) = "s1"
+                    override suspend fun getSession(sessionId: String): com.ai.assistance.quro.core.novel.NovelSessionSnapshot? = null
+                    override suspend fun loadSessionTextRows(sessionId: String) = emptyList<com.ai.assistance.quro.core.novel.NovelTurnTextRow>()
+                    override suspend fun updateSessionLastMessage(sessionId: String, preview: String?, updatedAt: Long) {}
+                    override suspend fun applyModelOverride(sessionId: String, modelEntryId: String?, modelGroupId: String?): String? = null
+                    override suspend fun runTurn(sessionId: String, prompt: String, timeoutMs: Long) =
+                        com.ai.assistance.quro.core.novel.NovelTurnOutcome(com.ai.assistance.quro.core.novel.NovelTurnStatus.COMPLETED, text = "ok")
+                    override suspend fun prompt(sessionId: String, text: String, wait: Boolean, timeoutMs: Long) =
+                        com.ai.assistance.quro.core.novel.NovelPromptOutcome("Running", null, false)
+                    override suspend fun syncMemberModel(sessionId: String, entryId: String?, groupId: String?) {}
+                },
+            )
+            assertTrue(com.ai.assistance.quro.core.novel.NovelHostRuntime.isBound())
+            val port = com.ai.assistance.quro.core.novel.NovelHostRuntime.port()
+            assertTrue(port.isSkillEnabledForSession("s", "c"))
+            port.setSkillSessionOverride("c", "g", true)
+            assertEquals(listOf("check:s:c", "set:c:g:true"), seen)
+        } finally {
+            if (prior != null) {
+                com.ai.assistance.quro.core.novel.NovelHostRuntime.bind(prior)
+            } else {
+                com.ai.assistance.quro.core.novel.NovelHostRuntime.resetForTest()
+            }
+        }
+    }
+
+    private fun stripKotlinComments(src: String): String {
+        val openBlock = "/" + "*"
+        val closeBlock = "*" + "/"
+        val out = StringBuilder(src.length)
+        var i = 0
+        var depth = 0
+        while (i < src.length) {
+            if (i + 1 < src.length && src[i] == openBlock[0] && src[i + 1] == openBlock[1]) {
+                depth++
+                i += 2
+                continue
+            }
+            if (depth > 0 && i + 1 < src.length && src[i] == closeBlock[0] && src[i + 1] == closeBlock[1]) {
+                depth--
+                i += 2
+                continue
+            }
+            if (depth > 0) {
+                if (src[i] == '\n') out.append('\n')
+                i++
+                continue
+            }
+            if (i + 1 < src.length && src[i] == '/' && src[i + 1] == '/') {
+                while (i < src.length && src[i] != '\n') i++
+                continue
+            }
+            out.append(src[i])
+            i++
+        }
+        return out.toString()
     }
 }

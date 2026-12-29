@@ -957,6 +957,63 @@ class ChatRepository(internal val dao: ChatDao) {
         return s
     }
 
+    suspend fun listSessions(): List<ChatSessionEntity> =
+        dao.listSessions()
+
+    suspend fun listRecentMovableSessions(
+        excludeId: String,
+        limit: Int = 50,
+    ): List<ChatSessionEntity> =
+        dao.listRecentMovableSessions(excludeId, limit)
+
+    suspend fun earliestCreatedAt(ids: List<String>): Long? =
+        dao.earliestCreatedAt(ids)
+
+    suspend fun updateMemoryEnabled(
+        id: String,
+        enabled: Int,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updateMemoryEnabled(id, enabled, updatedAt)
+
+    suspend fun updateThinkingOverride(
+        id: String,
+        value: String?,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updateThinkingOverride(id, value, updatedAt)
+
+    suspend fun updatePinnedAt(
+        id: String,
+        pinnedAt: Long?,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updatePinnedAt(id, pinnedAt, updatedAt)
+
+    suspend fun updateSource(id: String, source: String?) =
+        dao.updateSource(id, source)
+
+    suspend fun updateLastMessage(
+        sessionId: String,
+        lastMessage: String?,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updateLastMessage(sessionId, lastMessage, updatedAt)
+
+    suspend fun deleteMessages(sessionId: String) =
+        dao.deleteMessages(sessionId)
+
+    suspend fun insertCompactMarker(marker: com.ai.assistance.quro.data.db.CompactMarkerEntity) =
+        dao.insertCompactMarker(marker)
+
+    suspend fun updateCompactMarker(marker: com.ai.assistance.quro.data.db.CompactMarkerEntity) =
+        dao.updateCompactMarker(marker)
+
+    suspend fun latestCompactMarker(sessionId: String): com.ai.assistance.quro.data.db.CompactMarkerEntity? =
+        dao.latestCompactMarker(sessionId)
+
+    suspend fun deleteCompactMarkers(sessionId: String) =
+        dao.deleteCompactMarkers(sessionId)
+
+    suspend fun deleteCompactMarker(id: String): Int =
+        dao.deleteCompactMarker(id)
+
     companion object {
         /** [T-android-error-persist-current-turn] parts_json of an error-carrier row. */
         internal const val ERROR_CARRIER_PARTS_JSON = "[]"

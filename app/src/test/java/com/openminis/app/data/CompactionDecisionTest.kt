@@ -354,7 +354,7 @@ class CompactionDecisionTest {
         assertTrue("no revert mid-stream", revert.contains("if (_isStreaming.value) {"))
         assertTrue("no revert mid-compaction", revert.contains("if (_isCompacting.value) {"))
         assertTrue("falls back to the previous marker, not to none",
-            revert.contains("val next = chatRepository.dao.latestCompactMarker(sid)") && revert.contains("_cachedLatestMarker = next"))
+            revert.contains("val next = chatRepository.latestCompactMarker(sid)") && revert.contains("_cachedLatestMarker = next"))
         assertTrue("reloads through loadSession, which re-seeds the calibration", revert.contains("reloadSessionFromDb()"))
     }
 }

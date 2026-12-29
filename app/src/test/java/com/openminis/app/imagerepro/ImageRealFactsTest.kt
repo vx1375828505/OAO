@@ -165,7 +165,7 @@ class ImageRealFactsTest {
         val codec = budget.substringAfter("internal object AndroidImageCodec : ImageCodec {")
         assertTrue(codec.contains("BitmapFactory.decodeByteArray(input, 0, input.size, BitmapFactory.Options().apply { this.inSampleSize = inSampleSize })"))
         assertTrue(codec.contains("override fun decodeFile(path: String): Any? = BitmapFactory.decodeFile(path)"))
-        for (f in listOf("provider/ImageBudget.kt", "tools/ReadImageTool.kt", "browser/BrowserUseManager.kt", "ui/chat/ChatViewModel.kt")) {
+        for (f in listOf("provider/ImageBudget.kt", "tools/ReadImageTool.kt", "browser/BrowserUseManager.kt", "ui/chat/ChatViewModel.kt", "ui/chat/ChatAttachmentIngest.kt", "ui/chat/ChatHistoryRebuild.kt")) {
             val src = ProductionSources.read(f)
             for (t in listOf("ExifInterface", "ImageDecoder", "TAG_ORIENTATION")) assertFalse("$f uses $t", src.contains(t))
         }
@@ -175,6 +175,7 @@ class ImageRealFactsTest {
     /** (A, source) P-a8: the old ImageBudgetCallSiteTest assertion is false only because the history is bound first. */
     @Test fun `P-a8 the old call-site assertion fails only because of the val binding`() {
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
         val loop = vm.substring(vm.indexOf("suspend fun runAgentLoop"))
         val i = loop.indexOf("currentProvider.streamMessage(")
         val window = loop.substring(i, i + 700)
@@ -185,7 +186,7 @@ class ImageRealFactsTest {
         assertTrue(window.contains("requestMessages,")); assertFalse(window.contains("effectiveAgentHistory()"))
         assertTrue(loop.substring(0, i).contains("var requestMessages = requestContext.messages"))
         assertTrue(loop.substring(0, i).contains("val requestContext = RequestContextBuilder.build(requestContextInput())"))
-        val build = vm.substringAfter("    fun build(input: Input, onOutbound").substringBefore("\n    }\n")
+        val build = rcb.substringAfter("    fun build(input: Input, onOutbound").substringBefore("\n    }\n")
         assertTrue(build.contains("val outbound = outbound(input, compactionTrace, orphanTrace)"))
         assertTrue(build.contains("applyRequestBudget(outbound, input.resolveAttachmentsRoot)"))
     }
@@ -206,9 +207,10 @@ class ImageRealFactsTest {
      */
     @Test fun `N3 persisted screenshot name is second-resolution`() {
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        assertTrue(vm.contains("val filename = \"screenshot_\${clockMs() / 1000}.jpg\""))
+        val artifacts = ProductionSources.read("ui/chat/BrowserArtifacts.kt")
+        assertTrue(artifacts.contains("val filename = \"screenshot_\${clockMs() / 1000}.jpg\""))
         assertTrue(vm.contains("clockMs = System::currentTimeMillis,\n                persist = ::persistBrowserArtifact,"))
-        val artifact = vm.substringAfter("    fun persist(sessionId: String, filesDir: () -> java.io.File, filename: String, data: ByteArray): String? {").substringBefore("\n    }\n")
+        val artifact = artifacts.substringAfter("    fun persist(sessionId: String, filesDir: () -> java.io.File, filename: String, data: ByteArray): String? {").substringBefore("\n    }\n")
         assertTrue(artifact.contains("file.writeBytes(data)")); assertFalse(artifact.contains("exists()"))
     }
 

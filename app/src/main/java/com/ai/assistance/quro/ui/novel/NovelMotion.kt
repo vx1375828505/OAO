@@ -154,8 +154,15 @@ fun NovelStaggerReveal(
 @Composable
 fun rememberNovelSerifFamily(enabled: Boolean): FontFamily {
     val context = LocalContext.current
-    val downloaded = if (enabled) remember(enabled) { NovelFontStore.fontFamily(context) } else null
+    val downloaded = if (enabled) remember(enabled) { loadCachedNovelSerifFamily(context) } else null
     return downloaded ?: NovelSerif
+}
+
+private fun loadCachedNovelSerifFamily(context: android.content.Context): FontFamily? {
+    val f = NovelFontStore.cachedFile(context) ?: return null
+    return runCatching { FontFamily(android.graphics.Typeface.createFromFile(f)) }
+        .onFailure { android.util.Log.w("NovelMotion", "fontFamily: 字体解析失败", it) }
+        .getOrNull()
 }
 
 /** 供标题/书名/金句使用：衬线 + 半粗 + 一次虚化入场。 */

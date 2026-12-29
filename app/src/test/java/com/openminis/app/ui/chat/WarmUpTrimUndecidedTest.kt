@@ -43,12 +43,13 @@ class WarmUpTrimUndecidedTest {
     }
 
     private val vm by lazy { ProductionSources.read("ui/chat/ChatViewModel.kt") }
+    private val rcb by lazy { ProductionSources.read("ui/chat/RequestContextBuilder.kt") }
 
     @Test
     fun `the trim reports undecided when there is no budget, and the caller caches only decisions`() {
         // [T-ctx-builder] The trim moved to RequestContextBuilder; its budget is the
         // same warmUpBudget(...) call, made by ChatViewModel.currentWarmUpBudget.
-        val trim = vm.substringAfter("    fun trimWarmUpToFit(")
+        val trim = rcb.substringAfter("    fun trimWarmUpToFit(")
             .substringBefore("\n    }\n")
         assertTrue("returns a WarmUpTrim", trim.contains("): WarmUpTrim {"))
         assertTrue("no budget → undecided", trim.contains(") ?: return WarmUpTrim(warmUp, decided = false)"))
@@ -58,7 +59,7 @@ class WarmUpTrimUndecidedTest {
         assertFalse("no early return that would read as decided without a budget",
             trim.contains("?: return warmUp\n"))
 
-        assertTrue(vm.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)"))
+        assertTrue(rcb.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)"))
         assertTrue(vm.contains("recordWarmUpDrop = { id, drop -> warmUpDropByMarker[id] = drop },"))
         assertFalse("the unconditional cache write is the bug",
             vm.contains("warmUpDropByMarker[marker.id] = preAnchorPruned.size - it.size"))

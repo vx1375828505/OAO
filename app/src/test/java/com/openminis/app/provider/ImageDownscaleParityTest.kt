@@ -103,17 +103,19 @@ class ImageDownscaleParityTest {
     // -- source guards: every path uses the one downscale, and the note --
 
     private val vm by lazy { ProductionSources.read("ui/chat/ChatViewModel.kt") }
+    private val ingest by lazy { ProductionSources.read("ui/chat/ChatAttachmentIngest.kt") }
+    private val rebuild by lazy { ProductionSources.read("ui/chat/ChatHistoryRebuild.kt") }
 
     @Test fun `first send and reload share downscaleForModel`() {
-        assertTrue("first send", vm.contains("val downscaled = ImageBudget.downscaleForModel(rawBytes)"))
-        assertTrue("reload", vm.contains("val downscaled = ImageBudget.downscaleForModel(file, original)"))
-        assertFalse("the old full-decode resize is gone", vm.contains("fun resizeImageBytes("))
+        assertTrue("first send", ingest.contains("val downscaled = ImageBudget.downscaleForModel(rawBytes)"))
+        assertTrue("reload", rebuild.contains("val downscaled = ImageBudget.downscaleForModel(file, original)"))
+        assertFalse("the old full-decode resize is gone", vm.contains("fun resizeImageBytes(") || ingest.contains("fun resizeImageBytes("))
     }
 
     @Test fun `reload replays the reduced copy and rebuilds the note`() {
-        assertTrue(vm.contains("val bytes = downscaled?.bytes ?: original"))
-        assertTrue(vm.contains("contentParts.add(AgentContentPart.ImageData(bytes, sendMime,"))
-        assertTrue(vm.contains("downscaled?.let { contentParts.add(AgentContentPart.Text(ImageBudget.downscaleNote(it, restoredPath))) }"))
+        assertTrue(rebuild.contains("val bytes = downscaled?.bytes ?: original"))
+        assertTrue(rebuild.contains("contentParts.add(AgentContentPart.ImageData(bytes, sendMime,"))
+        assertTrue(rebuild.contains("downscaled?.let { contentParts.add(AgentContentPart.Text(ImageBudget.downscaleNote(it, restoredPath))) }"))
     }
 
     @Test fun `every send path emits the image through addModelImage with its note`() {
@@ -121,13 +123,13 @@ class ImageDownscaleParityTest {
         // which calls addModelImage per image. [T-ctx-builder] The two queue paths build their batch
         // with ChatAttachmentIngest.queuedTurn, which calls it per image the same way.
         assertEquals(2, Regex(Regex.escape("ChatAttachmentIngest.queuedTurn(")).findAll(vm).count())
-        assertTrue(vm.contains("addModelImage(combinedParts, part, prepared.imageUploadPaths.getOrNull(idx), prepared.imageModelNotes.getOrNull(idx), visionPlaceholderFor)"))
+        assertTrue(ingest.contains("addModelImage(combinedParts, part, prepared.imageUploadPaths.getOrNull(idx), prepared.imageModelNotes.getOrNull(idx), visionPlaceholderFor)"))
         assertTrue(vm.contains("agentHistory.add(ChatAttachmentIngest.liveUserTurn("))
-        assertTrue(vm.contains("addModelImage(userContentParts, part, imageUploadPaths.getOrNull(idx), imageModelNotes.getOrNull(idx), visionPlaceholderFor)"))
-        assertTrue(vm.contains("modelNote = downscaled?.let { ImageBudget.downscaleNote(it, linuxPath) },"))
-        assertTrue(vm.contains("imageModelNotes.add(ingested.modelNote)"))
+        assertTrue(ingest.contains("addModelImage(userContentParts, part, imageUploadPaths.getOrNull(idx), imageModelNotes.getOrNull(idx), visionPlaceholderFor)"))
+        assertTrue(ingest.contains("modelNote = downscaled?.let { ImageBudget.downscaleNote(it, linuxPath) },"))
+        assertTrue(ingest.contains("imageModelNotes.add(ingested.modelNote)"))
         assertTrue("notes stay parallel when the budget drops images",
-            vm.contains("while (imageModelNotes.size > newSize) imageModelNotes.removeAt(imageModelNotes.size - 1)"))
+            ingest.contains("while (imageModelNotes.size > newSize) imageModelNotes.removeAt(imageModelNotes.size - 1)"))
     }
 
     @Test fun `the send gate fits images by default`() {

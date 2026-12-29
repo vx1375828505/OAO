@@ -270,7 +270,7 @@ fun AppNavigation(
         // [T-android-first-launch-lands-home] Read once, before the mode
         // branches: "is this device set up at all?" is the question that
         // outranks the launch preference.
-        val hasAnySession = chatRepository.dao.listSessions().isNotEmpty()
+        val hasAnySession = chatRepository.listSessions().isNotEmpty()
         // [T-android-hang-false-positive] Wait for the provider config to load
         // by SUSPENDING, bounded, instead of blocking the main thread: the
         // getter used to take configLock and waited up to 21 s behind a
@@ -297,7 +297,7 @@ fun AppNavigation(
             // steps that explain why. Once the user has either a session or a
             // provider, their preference is honoured again.
             !hasAnySession && !hasAnyProvider -> null
-            mode == 1 -> chatRepository.dao.listSessions().firstOrNull { !it.isChild }?.let { Routes.chat(it.id) }
+            mode == 1 -> chatRepository.listSessions().firstOrNull { !it.isChild }?.let { Routes.chat(it.id) }
             mode == 2 -> Routes.chat("__new__${java.util.UUID.randomUUID()}")
             mode == 3 -> null
             else -> {
@@ -309,7 +309,7 @@ fun AppNavigation(
                 // when nothing was ever done.
                 // [T-child-session-leak] "Resume what I was doing" must never
                 // land in a hidden agent child session.
-                val latest = chatRepository.dao.listSessions().firstOrNull { !it.isChild }
+                val latest = chatRepository.listSessions().firstOrNull { !it.isChild }
                     ?: run {
                         if (phoneHome) PhoneHome.resolve(null, openDrawer = true)
                         return@LaunchedEffect
@@ -1003,7 +1003,7 @@ fun AppNavigation(
             }
             SessionStorageDetailScreen(
                 sessionId = sessionId,
-                chatDao = chatRepository.dao,
+                chatRepository = chatRepository,
                 onBack = { navController.safePopBackStack() },
                 onMeasured = { id, minis, media -> storageVm?.onSessionMeasured(id, minis, media) },
                 onBrowseFiles = { rootPath ->
@@ -1675,7 +1675,7 @@ fun AppNavigation(
 
         composable(Routes.USAGE_STATS) {
             UsageStatsScreen(
-                chatDao = chatRepository.dao,
+                chatRepository = chatRepository,
                 providerConfig = providerRepository.config.value,
                 onBack = { navController.safePopBackStack() },
             )

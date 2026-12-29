@@ -340,8 +340,9 @@ class ContextMeasureOutboundTest {
         assertTrue("dispatch recorded before the provider call", record in 1 until send)
         // [T-scheduled-tool-prefill] One level deeper: the provider request now
         // sits in the non-scripted branch of the turn's chunk source.
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
         assertTrue(loop.contains("val requestContext = RequestContextBuilder.build(requestContextInput()) { outboundHistory ->"))
-        val build = vm.substringAfter("    fun build(input: Input, onOutbound").substringBefore("\n    }\n")
+        val build = rcb.substringAfter("    fun build(input: Input, onOutbound").substringBefore("\n    }\n")
         assertTrue(build.indexOf("onOutbound(outbound)") in 0 until build.indexOf("applyRequestBudget(outbound, input.resolveAttachmentsRoot)"))
         assertTrue(loop.contains("dynamicMaxTokens(currentProvider, dispatchInputTokens)"))
         assertTrue(loop.contains("lastContextTokens = measureOutboundContextTokens(),"))
@@ -380,14 +381,14 @@ class ContextMeasureOutboundTest {
 
         // Warm-up trimming. [T-ctx-builder] In RequestContextBuilder.compacted; the per-marker
         // cache is ChatViewModel's warmUpDropByMarker, reached through the Compaction callbacks.
-        assertTrue(vm.contains("} ?: trimWarmUpToFit(preAnchorPruned, postAnchor, summaryWrappedText, compaction.warmUpBudget).let { trim ->"))
-        assertTrue(vm.contains("result.addAll(warmUp)"))
+        assertTrue(rcb.contains("} ?: trimWarmUpToFit(preAnchorPruned, postAnchor, summaryWrappedText, compaction.warmUpBudget).let { trim ->"))
+        assertTrue(rcb.contains("result.addAll(warmUp)"))
         assertTrue("warm-up trim is decided once per marker (stable prompt-cache prefix)",
-            vm.contains("val warmUp = compaction.cachedWarmUpDrop(marker.id)?.let { drop ->")
-                && vm.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)")
+            rcb.contains("val warmUp = compaction.cachedWarmUpDrop(marker.id)?.let { drop ->")
+                && rcb.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)")
                 && vm.contains("cachedWarmUpDrop = { id -> warmUpDropByMarker[id] },")
                 && vm.contains("recordWarmUpDrop = { id, drop -> warmUpDropByMarker[id] = drop },"))
-        assertTrue(vm.contains("if (ContextSizeMeter.estimateTokens(warmUp) + restTokens < budget) return WarmUpTrim(warmUp, decided = true)"))
+        assertTrue(rcb.contains("if (ContextSizeMeter.estimateTokens(warmUp) + restTokens < budget) return WarmUpTrim(warmUp, decided = true)"))
 
         // The glow follows the measurement after a compaction and on (re)load.
         assertTrue(vm.contains("if (compactSucceeded) runCatching {\n                    publishMeasuredContextUsage()"))
@@ -413,11 +414,13 @@ class ContextMeasureOutboundTest {
     @Test
     fun ctxMeterLogsCoverEveryStage() {
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
         for (tag in listOf("[CtxMeter] decide site=", "[CtxMeter] dispatch model=", "[CtxMeter] actual model=",
-            "[CtxMeter] rejected", "[CtxMeter] seed session=", "[CtxMeter] warmup trimmed",
+            "[CtxMeter] rejected", "[CtxMeter] seed session=",
             "[CtxMeter] compacted marker=", "[CtxMeter] reverted marker=")) {
             assertTrue("missing log $tag", vm.contains(tag))
         }
+        assertTrue("missing log [CtxMeter] warmup trimmed", rcb.contains("[CtxMeter] warmup trimmed"))
         assertTrue(vm.contains("logContextDecision(\"pre-send\", m, policy.compactThreshold, window, verdict.name)"))
         assertTrue(vm.contains("logContextDecision(\"in-loop\", m, policy.compactThreshold, window, verdict.name)"))
         assertTrue("revert log waits for the reload's measurement", vm.contains("pendingRevertLogMarker = current.id.take(8)"))

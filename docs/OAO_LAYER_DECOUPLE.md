@@ -60,3 +60,19 @@
 - `ChatViewModel` 体量
 - debug 包对聊天 ViewModel 的依赖（调试入口，不进用户路径）
 - 真机：聊天、写作群、主/子会话、项目树、正文/草稿、设置、插件、权限、旧数据
+
+## 第四轮解耦完成（`cursor/oao-layer-decouple-a76c`，PR #74 续作）
+
+- **`core/novel` 彻底脱离宿主/界面/调试/DAO**：
+  - 新增 [`NovelHostPort` / `NovelHostRuntime`](../app/src/main/java/com/ai/assistance/quro/core/novel/NovelHostPort.kt)，宿主侧在 `AppNovelHostPort.kt` 实现并在 `MinisApp.onCreate()` 绑定。
+  - `NovelSupervisorMode`、`NovelPacks`、`RelationGraphGenerator`、`HandoffRuntime`、`RoomRuntime` 全部改走 `NovelHostRuntime`，不再引用 `MinisApp`、`HeadlessChatRunner`、`ChatViewModel` 或 `.dao`。
+  - `NovelFontStore.kt` 移除 `androidx.compose.ui.text.font.FontFamily` 与 `Typeface` 依赖；字体构建留在 `ui/novel/NovelMotion.kt`。
+  - 新增 [`NovelHostPortTest`](../app/src/test/java/com/openminis/app/core/novel/NovelHostPortTest.kt) 注入假实现验证交接、关系图、群模型选项、总管开关与未绑定保护。
+- **UI 层与 ViewModel 清除全部 `ChatDao` / `.dao` / `CollabFeed.dao` 直连**：
+  - `ChatRepository` 补齐 `listSessions`、`listRecentMovableSessions`、`earliestCreatedAt`、`updateMemoryEnabled`、`updateThinkingOverride`、`updatePinnedAt`、`updateSource`、`updateLastMessage`、`deleteMessages` 及 compact marker 读写方法；`UsageReportLoader` 新增 `ChatRepository` 重载。
+  - `CollabFeed` 补齐基于 `Context` 的 `loadBoard` / `loadDetail` / `carryOverCount` / `insertUserNote` / `findTaskForChild` / `grantedToolsForResume`。
+  - `AppNavigation`、`StorageManagementScreen`、`StorageUsageViewModel`、`UsageStatsScreen`、`MoveToSessionSheet`、`SessionListViewModel`、`ScheduledTasksViewModel`、`ChatShareContent`、`NovelWorksScreen`、`NovelTaskBoardScreen`、`NovelCollabDetailScreen`、`ChatViewModel` 全部切离 `.dao` / `ChatDao` / `CollabFeed.dao`。
+- **`ChatViewModel.kt` 独立助手拆出成文件**：
+  - 从 `ChatViewModel.kt` 尾部拆出 `ChatPartsJson.kt`、`ChatHistoryRebuild.kt`、`ChatAttachmentIngest.kt`、`RequestContextBuilder.kt`、`BrowserArtifacts.kt`、`ToolResultWrap.kt`（21047 → 19309 行），同步更新 12 处测试文件的源码断言目标。
+- **`LayerBoundaryTest` 守卫加固**：
+  - 静态强制 `ui/` 不得出现 `ChatDao`、`AppDatabase`、`CollabFeed.dao(` 与 `.dao`；`core/novel/` 不得出现 `MinisApp`、`debug`、`ui`、`androidx.compose`、`ChatDao`、`AppDatabase`、`.dao`。

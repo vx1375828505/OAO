@@ -69,7 +69,7 @@ fun NovelTaskBoardScreen(
         isLoading = true
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                CollabFeed.loadBoard(CollabFeed.dao(context), startOfTodayMillis())
+                CollabFeed.loadBoard(context, startOfTodayMillis())
             }
         }
         val snapshot = result.getOrNull()
