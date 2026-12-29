@@ -29,7 +29,9 @@ import com.ai.assistance.quro.sandbox.ContainerDns
 import com.ai.assistance.quro.data.repository.EnvVarRepository
 import com.ai.assistance.quro.data.repository.ProviderRepository
 import com.ai.assistance.quro.data.model.ThinkingLevel
-import com.ai.assistance.quro.ui.chat.ChatViewModelStore
+import com.ai.assistance.quro.data.session.SessionRuntime
+import com.ai.assistance.quro.prefs.AppearanceKeys
+import com.ai.assistance.quro.sandbox.FileBrowserPrefs
 import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -294,14 +296,13 @@ internal object ConfigBuiltins {
 
     /** `files.showHidden` - the file browser's "Show Hidden Files" menu item; same path as iOS. */
     private fun registerFiles(r: ConfigRegistry, context: Context) {
-        val vm = com.ai.assistance.quro.ui.sandbox.FileBrowserViewModel
         r.register(
             PrefsBoolField(
                 path = "files.showHidden",
                 displayName = "Show Hidden Files",
                 description = "Whether the in-app file browser lists dot-files and dot-folders (.git, .env, …). Default false. Only changes what the browser shows; the shell always sees them. A file browser that is already open picks it up the next time it is opened.",
-                prefs = context.getSharedPreferences(vm.PREFS_NAME, Context.MODE_PRIVATE),
-                key = vm.PREF_KEY_SHOW_HIDDEN,
+                prefs = context.getSharedPreferences(FileBrowserPrefs.PREFS_NAME, Context.MODE_PRIVATE),
+                key = FileBrowserPrefs.PREF_KEY_SHOW_HIDDEN,
                 defaultValue = false,
             )
         )
@@ -384,7 +385,7 @@ internal object ConfigBuiltins {
     //
     // Mirrors iOS `session.*` keys in ConfigRegistry+Builtins.swift. The
     // "current session" is whatever ChatScreen is composed with right now,
-    // tracked via `ChatViewModelStore.activeSessionId`. Reads return empty
+    // tracked via `SessionRuntime.activeSessionId`. Reads return empty
     // / writes throw "No active session" when no chat is foregrounded.
 
     private fun registerSession(
@@ -404,7 +405,7 @@ internal object ConfigBuiltins {
                 revertable = true,
                 readable = ConfigReadable(ConfigValueFormatter.EnumLabels(ReadableThinkingLabels.levels)),
                 reader = {
-                    val sid = ChatViewModelStore.activeSessionId
+                    val sid = SessionRuntime.activeSessionId
                     if (sid == null) ConfigValue.Null
                     else {
                         val session = runBlocking { chatRepo.dao.getSession(sid) }
@@ -420,7 +421,7 @@ internal object ConfigBuiltins {
                         ?: throw ConfigError.TypeMismatch("string")
                     val level = thinkingLevelFromToken(token)
                         ?: throw ConfigError.InvalidValue("Unknown thinking level: $token")
-                    val sid = ChatViewModelStore.activeSessionId
+                    val sid = SessionRuntime.activeSessionId
                         ?: throw ConfigError.InvalidValue("No active session — open a chat first")
                     runBlocking { chatRepo.dao.updateThinkingOverride(sid, level.name) }
                 },
@@ -436,7 +437,7 @@ internal object ConfigBuiltins {
                 revertable = true,
                 readable = ConfigReadable(ConfigValueFormatter.Ref(ConfigRefKind.ModelSource)),
                 reader = {
-                    val sid = ChatViewModelStore.activeSessionId
+                    val sid = SessionRuntime.activeSessionId
                     if (sid == null) ConfigValue.Str("")
                     else {
                         val session = runBlocking { chatRepo.dao.getSession(sid) }
@@ -446,7 +447,7 @@ internal object ConfigBuiltins {
                 writer = { v ->
                     val s = (v as? ConfigValue.Str)?.value
                         ?: throw ConfigError.TypeMismatch("string")
-                    val sid = ChatViewModelStore.activeSessionId
+                    val sid = SessionRuntime.activeSessionId
                         ?: throw ConfigError.InvalidValue("No active session — open a chat first")
                     if (s.isEmpty()) {
                         // Clear the binding — fall back to default group/entry on next load.
@@ -569,7 +570,7 @@ internal object ConfigBuiltins {
                 displayName = "Show chat title pill",
                 description = "Show a sticky title pill at the top of the chat while scrolling through history.",
                 prefs = prefs,
-                key = com.ai.assistance.quro.ui.settings.KEY_SHOW_CHAT_TITLE,
+                key = AppearanceKeys.KEY_SHOW_CHAT_TITLE,
                 defaultValue = true,
             )
         )
@@ -593,7 +594,7 @@ internal object ConfigBuiltins {
             displayName = "App font size",
             description = "Base font size for the app's own UI (lists, settings, titles). The chat text has its own two settings: chat.messageFontSize and chat.inputFontSize.",
             prefs = prefs,
-            key = com.ai.assistance.quro.ui.settings.KEY_FONT_APP_BASE,
+            key = AppearanceKeys.KEY_FONT_APP_BASE,
         ))
     }
 
@@ -607,7 +608,7 @@ internal object ConfigBuiltins {
         // live here, not in `minis_settings`. Hoisted above the registrations
         // so every field can bind to the same store the UI reads.
         val appearancePrefs = context.getSharedPreferences(
-            com.ai.assistance.quro.ui.settings.PREF_APPEARANCE,
+            AppearanceKeys.PREF_APPEARANCE,
             Context.MODE_PRIVATE,
         )
         r.register(
@@ -622,7 +623,7 @@ internal object ConfigBuiltins {
                 // so `minis-config set chat.returnKey send` reported success
                 // while the chat box kept inserting newlines.
                 prefs = appearancePrefs,
-                key = com.ai.assistance.quro.ui.settings.KEY_RETURN_KEY_BEHAVIOR,
+                key = AppearanceKeys.KEY_RETURN_KEY_BEHAVIOR,
                 cases = listOf("newline", "send"),
                 valueLabels = mapOf("newline" to "New line", "send" to "Send"),
                 defaultIndex = 0,
@@ -635,7 +636,7 @@ internal object ConfigBuiltins {
                 description = "Prevents auto-lock while the agent is busy.",
                 // Same mismatch as chat.returnKey above — see that comment.
                 prefs = appearancePrefs,
-                key = com.ai.assistance.quro.ui.settings.KEY_KEEP_SCREEN_AWAKE,
+                key = AppearanceKeys.KEY_KEEP_SCREEN_AWAKE,
                 defaultValue = false,
             )
         )
@@ -656,7 +657,7 @@ internal object ConfigBuiltins {
                 displayName = "Tool preview",
                 description = "Show live preview during agent tool execution.",
                 prefs = appearancePrefs,
-                key = com.ai.assistance.quro.ui.settings.KEY_TOOL_PREVIEW,
+                key = AppearanceKeys.KEY_TOOL_PREVIEW,
                 defaultValue = true,
             )
         )
@@ -668,7 +669,7 @@ internal object ConfigBuiltins {
                 displayName = "Expand Thinking While Streaming",
                 description = "true (default): a new thinking block opens while the model reasons and collapses when it finishes. false: thinking blocks stay collapsed until tapped. Long-pressing a thinking block switches it too.",
                 prefs = appearancePrefs,
-                key = com.ai.assistance.quro.ui.settings.KEY_AUTO_EXPAND_THINKING,
+                key = AppearanceKeys.KEY_AUTO_EXPAND_THINKING,
                 defaultValue = true,
             )
         )
@@ -679,7 +680,7 @@ internal object ConfigBuiltins {
                 displayName = "Auto-Grouping",
                 description = "When a chat's title is first generated, also file the chat into a matching existing group. Runs once per chat, only uses groups that already exist, and leaves the chat ungrouped when none fits. Default true.",
                 prefs = appearancePrefs,
-                key = com.ai.assistance.quro.ui.settings.KEY_AUTO_GROUPING,
+                key = AppearanceKeys.KEY_AUTO_GROUPING,
                 defaultValue = true,
             )
         )
@@ -747,8 +748,8 @@ internal object ConfigBuiltins {
                 displayName = "Fold Consecutive Tool Calls",
                 description = "Show consecutive tool calls as one tappable line.",
                 prefs = appearancePrefs,
-                key = com.ai.assistance.quro.ui.settings.KEY_FOLD_TOOLS,
-                defaultValue = com.ai.assistance.quro.ui.settings.FOLD_TOOLS_DEFAULT,
+                key = AppearanceKeys.KEY_FOLD_TOOLS,
+                defaultValue = AppearanceKeys.FOLD_TOOLS_DEFAULT,
             )
         )
         // [T-stop-mode-longpress] Settings → Appearance → Confirm Before
@@ -760,8 +761,8 @@ internal object ConfigBuiltins {
                 displayName = "Confirm before stopping",
                 description = "What tapping the composer's stop button does while a task runs. false (default) = stop immediately; true = ask \"Stop this task?\" first. Long-pressing the stop button switches it too. Stopping a conversation with scheduled tasks always asks, either way.",
                 prefs = appearancePrefs,
-                key = com.ai.assistance.quro.ui.chat.StopConfirmPolicy.SETTINGS_KEY,
-                defaultValue = com.ai.assistance.quro.ui.chat.StopConfirmPolicy.DEFAULT_ENABLED,
+                key = AppearanceKeys.KEY_CONFIRM_BEFORE_STOPPING,
+                defaultValue = AppearanceKeys.CONFIRM_BEFORE_STOPPING_DEFAULT,
             )
         )
         // [T-keyboard-auto-pop default flip] On by default — iOS gates
@@ -777,7 +778,7 @@ internal object ConfigBuiltins {
                 displayName = "Auto-focus input after reply",
                 description = "When ON, the keyboard pops up automatically after the model finishes a reply so the input is ready for a follow-up. Turn OFF if you prefer to read the response without an unexpected keyboard.",
                 prefs = appearancePrefs,
-                key = com.ai.assistance.quro.ui.settings.KEY_AUTO_FOCUS_AFTER_REPLY,
+                key = AppearanceKeys.KEY_AUTO_FOCUS_AFTER_REPLY,
                 defaultValue = true,
             )
         )
@@ -786,14 +787,14 @@ internal object ConfigBuiltins {
             displayName = "Input font size",
             description = "Font size for the chat composer text editor.",
             prefs = appearancePrefs,
-            key = com.ai.assistance.quro.ui.settings.KEY_FONT_CHAT_INPUT,
+            key = AppearanceKeys.KEY_FONT_CHAT_INPUT,
         ))
         r.register(fontScaleField(
             path = "chat.messageFontSize",
             displayName = "Message font size",
             description = "Base font size for assistant / user message bodies (markdown). Setting this invalidates rendered markdown caches.",
             prefs = appearancePrefs,
-            key = com.ai.assistance.quro.ui.settings.KEY_FONT_MESSAGE,
+            key = AppearanceKeys.KEY_FONT_MESSAGE,
         ))
     }
 
@@ -1333,7 +1334,7 @@ internal object ConfigBuiltins {
                 // resolving through it fails outright when the user hasn't
                 // run a command yet — which is exactly the state a config
                 // write from the UI arrives in.
-                val sid = ChatViewModelStore.activeSessionId
+                val sid = SessionRuntime.activeSessionId
                     ?: throw ConfigError.InvalidValue(
                         "no active session — open a chat first, or pass the image inline as a data URI",
                     )

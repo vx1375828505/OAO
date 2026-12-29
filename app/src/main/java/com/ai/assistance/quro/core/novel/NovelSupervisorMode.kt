@@ -29,8 +29,7 @@ object NovelSupervisorMode {
 
     /** 这段对话是否开着总管模式。拿不到技能库（极早期、测试）时一律当关。 */
     fun isOn(context: Context, sessionId: String): Boolean = runCatching {
-        val app = context.applicationContext as? com.ai.assistance.quro.MinisApp ?: return false
-        app.skillRepository.isEnabledForSession(SKILL_ID, sessionId)
+        NovelHostRuntime.portOrNull()?.isSkillEnabledForSession(SKILL_ID, sessionId) ?: false
     }.getOrDefault(false)
 
     /** 注入主对话系统提示的整段：技能正文原样包一层标签，模型一眼知道这是常驻规则。 */

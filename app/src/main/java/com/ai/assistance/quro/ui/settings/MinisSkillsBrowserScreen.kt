@@ -186,12 +186,12 @@ fun MinisSkillsBrowserScreen(
                                 // user doesn't see ERR_UNKNOWN_URL_SCHEME.
                                 // [T-android-user-initiated-scheme-dispatch]
                                 // Visible skills browser; user-tapped link.
-                                return com.ai.assistance.quro.ui.browser
+                                return com.ai.assistance.quro.browser
                                     .BrowserExternalSchemeHandler
                                     .handle(
                                         ctx,
                                         request?.url,
-                                        com.ai.assistance.quro.ui.browser
+                                        com.ai.assistance.quro.browser
                                             .BrowserExternalSchemeHandler
                                             .Origin.USER_INITIATED,
                                     )

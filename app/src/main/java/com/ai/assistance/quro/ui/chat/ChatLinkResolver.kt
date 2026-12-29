@@ -70,7 +70,7 @@ object ChatLinkResolver {
         // trip `shouldOverrideUrlLoading` for the initial URL, so without
         // this hop those schemes hit the WebView and surface as
         // ERR_UNKNOWN_URL_SCHEME.
-        if (com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler.shouldHandleExternally(trimmed)) {
+        if (com.ai.assistance.quro.browser.BrowserExternalSchemeHandler.shouldHandleExternally(trimmed)) {
             return ChatLinkAction.ExternalApp(trimmed)
         }
 

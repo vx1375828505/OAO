@@ -64,7 +64,7 @@ class ConfigCoverageBindingTest {
         assertBinds("chat.autoExpandThinking", "prefs = appearancePrefs", "KEY_AUTO_EXPAND_THINKING", "defaultValue = true")
         assertBinds("appearance.appFontSize", "KEY_FONT_APP_BASE")
         assertBinds("chat.autoGrouping", "prefs = appearancePrefs", "KEY_AUTO_GROUPING", "defaultValue = true")
-        assertBinds("files.showHidden", "vm.PREFS_NAME", "vm.PREF_KEY_SHOW_HIDDEN", "defaultValue = false")
+        assertBinds("files.showHidden", "FileBrowserPrefs.PREFS_NAME", "FileBrowserPrefs.PREF_KEY_SHOW_HIDDEN", "defaultValue = false")
     }
 
     @Test

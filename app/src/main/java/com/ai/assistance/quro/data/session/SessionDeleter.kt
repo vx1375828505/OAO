@@ -6,7 +6,7 @@ import com.ai.assistance.quro.data.repository.ChatRepository
 import com.ai.assistance.quro.debug.HeadlessChatRunner
 import com.ai.assistance.quro.logging.AppLogger
 import com.ai.assistance.quro.service.SessionBadgeStore
-import com.ai.assistance.quro.ui.chat.ChatViewModelStore
+import com.ai.assistance.quro.data.session.SessionRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -81,7 +81,7 @@ object SessionDeleter {
             runCatching { HeadlessChatRunner.cancel(context, id) }
             // 2. Drop the live ViewModel (cancels its scope) — on Main, it owns
             //    a ViewModelStore.
-            withContext(Dispatchers.Main) { ChatViewModelStore.release(id) }
+            withContext(Dispatchers.Main) { SessionRuntime.release(id) }
             HeadlessChatRunner.forget(id)
             // 3. DB rows. deleteSessionOnly is the non-cascading primitive; the
             //    cascade is this loop, which already walked the subtree.

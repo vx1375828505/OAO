@@ -1092,7 +1092,7 @@ private fun SettingsActionIcon(
  */
 private fun stripMarkdown(text: String): String {
     // [T-md-inline-html] <br> → space, whitelisted style tags out (code untouched).
-    return com.ai.assistance.quro.ui.markdown.InlineHtmlTags.stripForPreview(text)
+    return com.ai.assistance.quro.markdown.InlineHtmlTags.stripForPreview(text)
         .replace(Regex("```[\\s\\S]*?```"), "")           // fenced code blocks
         .replace(Regex("`([^`]+)`"), "$1")                  // inline code
         .replace(Regex("!?\\[([^\\]]+)\\]\\([^)]+\\)"), "$1") // [text](url) → text

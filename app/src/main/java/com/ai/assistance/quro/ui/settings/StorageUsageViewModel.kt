@@ -183,7 +183,7 @@ internal class StorageUsageViewModel(
                 // [T-storage-orphan-cleanup] Folders first, ids after: a session
                 // created in between is then in the id set.
                 val listedFolders = orphans.listFolders()
-                val allSessions = repo.dao.listSessions()
+                val allSessions = repo.listSessions()
                 val orphanScan = orphans.scan(
                     listedFolders, allSessions.mapTo(HashSet()) { it.id }, sessionsInUse(), System.currentTimeMillis(),
                 )
@@ -258,7 +258,7 @@ internal class StorageUsageViewModel(
     /** A fresh scan of what would be cleaned now. Deletes nothing. */
     private suspend fun scanOrphans(): OrphanedSessionFiles.Scan = withContext(Dispatchers.IO) {
         val listed = orphans.listFolders()
-        val ids = repo.dao.listSessions().mapTo(HashSet()) { it.id }
+        val ids = repo.listSessions().mapTo(HashSet()) { it.id }
         orphans.scan(listed, ids, sessionsInUse(), System.currentTimeMillis())
     }
 
@@ -340,7 +340,7 @@ internal class StorageUsageViewModel(
         viewModelScope.launch {
             val before = _state.value.rows.filter { it.id in ids }.sumOf { it.totalSize }
             val (failed, measured) = withContext(Dispatchers.IO) {
-                val sessions = repo.dao.listSessions()
+                val sessions = repo.listSessions()
                 val parentOf = sessions.associate { it.id to it.parentSessionId }
                 // Same cascade as the detail page's single clear: the root's
                 // files and every hidden child's.
@@ -375,7 +375,7 @@ internal class StorageUsageViewModel(
                 ids.forEach { SessionDeleter.deleteTree(appContext, repo, it, "storage-multi") }
                 // Re-measure the touched ids: deleted ones come back null and
                 // drop out. The database shrank too; its size is two stat calls.
-                SessionStorageRows.measureRoots(ids, repo.dao.listSessions(), storage) to databaseSize(appContext)
+                SessionStorageRows.measureRoots(ids, repo.listSessions(), storage) to databaseSize(appContext)
             }
             val remaining = measured.values.sumOf { it?.totalSize ?: 0L }
             val deleted = measured.values.count { it == null }

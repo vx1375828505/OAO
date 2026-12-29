@@ -110,7 +110,12 @@ class ChatViewModelStoreDualPoolTest {
             "both createChildViewModel and the delegate_task site must tag CHILD",
             2, Regex(Regex.escape(tag)).findAll(vm).count(),
         )
-        assertTrue("the scheduled child must tag CHILD", sched.contains(tag))
+        assertTrue("the scheduled child must tag CHILD", sched.contains("childViewModelFor(app, child.id)"))
+        val headless = File("src/main/java/com/ai/assistance/quro/debug/HeadlessChatRunner.kt").readText()
+        assertTrue(
+            "childViewModelFor claims the CHILD pool",
+            headless.contains("viewModelFor(context, sessionId, ChatViewModelStore.PoolKind.CHILD)"),
+        )
         // The parent session acquired right above it must NOT be tagged.
         assertTrue(
             "ScheduledAgentRunner's parent VM stays NORMAL",

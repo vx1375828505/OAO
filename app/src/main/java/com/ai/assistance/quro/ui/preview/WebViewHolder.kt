@@ -155,12 +155,12 @@ class WebViewHolder(
                 // out instead of trying to load as a page.
                 // [T-android-user-initiated-scheme-dispatch] This WebView is
                 // on screen and the user tapped the link inside it.
-                return com.ai.assistance.quro.ui.browser
+                return com.ai.assistance.quro.browser
                     .BrowserExternalSchemeHandler
                     .handle(
                         view.context,
                         request.url,
-                        com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler
+                        com.ai.assistance.quro.browser.BrowserExternalSchemeHandler
                             .Origin.USER_INITIATED,
                     )
             }

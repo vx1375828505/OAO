@@ -141,10 +141,10 @@ fun FilePreviewScreen(
                 is com.ai.assistance.quro.ui.chat.ChatLinkAction.SandboxFolder ->
                     AppLogger.info("FilePreview", "md link to a folder ignored: ${action.linuxPath}")
                 is com.ai.assistance.quro.ui.chat.ChatLinkAction.ExternalApp ->
-                    com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler.handle(
+                    com.ai.assistance.quro.browser.BrowserExternalSchemeHandler.handle(
                         context,
                         action.url,
-                        com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler.Origin.USER_INITIATED,
+                        com.ai.assistance.quro.browser.BrowserExternalSchemeHandler.Origin.USER_INITIATED,
                     )
                 is com.ai.assistance.quro.ui.chat.ChatLinkAction.Web ->
                     if (action.url.startsWith("minis:") || action.url.startsWith("/")) {

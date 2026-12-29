@@ -86,9 +86,10 @@ class ShellStopBeforeStartTest {
 
     @Test fun `the shell call checks the interrupt in its countdown and passes one epoch to every execute`() {
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        assertTrue(vm.contains("return stoppedBeforeStart(toolBlocks, toolId, toolTitle, \"during its \${delaySec}s delay\")"))
-        assertTrue(vm.contains("val stopEpoch = ExecutionCoordinator.stopEpoch(dispatchSessionId)"))
-        assertEquals("bash probes/install and both runs share the tool's epoch", 4, Regex("stopEpoch = stopEpoch").findAll(vm).count())
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
+        assertTrue(toolExec.contains("return stoppedBeforeStart(toolBlocks, toolId, toolTitle, \"during its \${delaySec}s delay\")"))
+        assertTrue(toolExec.contains("val stopEpoch = ExecutionCoordinator.stopEpoch(dispatchSessionId)"))
+        assertEquals("bash probes/install and both runs share the tool's epoch", 4, Regex("stopEpoch = stopEpoch").findAll(toolExec).count())
         assertTrue("a call queued behind a tool-only stop does not start", vm.contains("if (toolOnlyStopTurn == turnGen) {"))
     }
 

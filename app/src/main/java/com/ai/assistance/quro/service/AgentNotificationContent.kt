@@ -2,8 +2,6 @@ package com.ai.assistance.quro.service
 
 import androidx.annotation.DrawableRes
 import com.ai.assistance.quro.R
-import com.ai.assistance.quro.ui.chat.friendlyToolTitleFor
-import com.ai.assistance.quro.ui.chat.toolIconResFor
 
 /**
  * [T-android-live-update-content] Pure content model for the ongoing agent
@@ -67,7 +65,7 @@ internal fun notificationSmallIconFor(phase: AgentPhase, toolName: String?, wait
     // wait (no time to count down to).
     AgentPhase.WAITING -> if (waitHasClock) R.drawable.ic_notification_scheduled else R.drawable.ic_notification_hourglass
     AgentPhase.COMPLETED -> R.drawable.ic_notification_completed
-    AgentPhase.TOOL -> toolIconResFor(toolName)
+    AgentPhase.TOOL -> ToolPresentation.iconRes(toolName)
     AgentPhase.THINKING -> R.drawable.ic_tool_psychology
     AgentPhase.ASKING -> R.drawable.ic_notification_question
     AgentPhase.GENERATING, AgentPhase.IDLE -> R.drawable.ic_launcher_monochrome
@@ -81,7 +79,7 @@ internal fun notificationSmallIconFor(phase: AgentPhase, toolName: String?, wait
  * back to the content title (see [chipTimerText]).
  */
 internal fun toolRowTitle(toolName: String, toolTitle: String?): String =
-    toolTitle?.takeIf { it.isNotBlank() } ?: friendlyToolTitleFor(toolName)
+    toolTitle?.takeIf { it.isNotBlank() } ?: ToolPresentation.friendlyTitle(toolName)
 
 /**
  * The tracker's default status line is the raw `"Running: <tool_name>"`.
@@ -91,7 +89,7 @@ internal fun toolRowTitle(toolName: String, toolTitle: String?): String =
 internal fun humanizeToolStatus(status: String, toolName: String?): String {
     if (toolName == null) return status
     if (status != "Running: $toolName") return status
-    return friendlyToolTitleFor(toolName)
+    return ToolPresentation.friendlyTitle(toolName)
 }
 
 /**

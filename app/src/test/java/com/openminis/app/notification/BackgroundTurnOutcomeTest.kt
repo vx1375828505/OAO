@@ -5,7 +5,7 @@ import com.ai.assistance.quro.notification.BackgroundTurnOutcome.COMPLETED
 import com.ai.assistance.quro.notification.BackgroundTurnOutcome.FAILED
 import com.ai.assistance.quro.notification.BackgroundTurnOutcome.INTERRUPTED
 import com.ai.assistance.quro.service.SessionActivityTracker
-import com.ai.assistance.quro.ui.chat.ChatMessage
+import com.ai.assistance.quro.notification.BackgroundTurnOutcome.TurnMessage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -50,7 +50,7 @@ class BackgroundTurnOutcomeTest {
     }
 
     private fun msg(id: String, role: String, error: String? = null, queued: Boolean = false) =
-        ChatMessage(id = id, role = role, content = id, error = error, isQueued = queued)
+        TurnMessage(role = role, isQueued = queued, error = error)
 
     @Test
     fun `this turn's reply is found behind a notice or a queued prompt`() {
@@ -111,7 +111,8 @@ class BackgroundTurnOutcomeTest {
             .substringBefore("SessionActivityTracker.setInactive(activeSessionId)")
         assertTrue(stop.contains("SessionActivityTracker.markStreamInterrupted(activeSessionId)"))
         val fn = vm.substringAfter("private fun markRunOutcomeForNotification(sid: String) {").substringBefore("\n    }\n")
-        assertTrue(fn.contains("currentTurnError(_messages.value) != null"))
+        assertTrue(fn.contains("currentTurnError("))
+        assertTrue(fn.contains("TurnMessage(it.role, it.isQueued, it.error)"))
         assertTrue(fn.contains("canResume = _canResume.value"))
 
         val notifier = ProductionSources.read("notification/BackgroundTaskNotifier.kt")

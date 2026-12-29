@@ -1,6 +1,7 @@
 package com.ai.assistance.quro.ui.chat
 
 import com.ai.assistance.quro.ProductionSources
+import com.ai.assistance.quro.provider.TitleCandidates
 import com.ai.assistance.quro.data.model.LLMModel
 import com.ai.assistance.quro.data.model.ModelEntry
 import com.ai.assistance.quro.data.model.ModelGroup
@@ -217,20 +218,21 @@ class TitleCandidatesTest {
     @Test
     fun `both title paths use the shared order and walk`() {
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        assertTrue(vm.contains("TitleCandidates.forSession(providerRepository, titleSid, primarySource, currentModel?.id)"))
-        assertTrue(vm.contains("pauseMs = TitleCandidates.AUTO_PAUSE_MS,"))
+        val lifecycle = ProductionSources.read("ui/chat/ChatSessionLifecycle.kt")
+        assertTrue(lifecycle.contains("TitleCandidates.forSession(providerRepository, titleSid, primarySource, host.currentModelId)"))
+        assertTrue(lifecycle.contains("pauseMs = TitleCandidates.AUTO_PAUSE_MS,"))
         // The first-message fallback only after the whole walk failed, and no
         // further automatic attempts after it.
-        val gaveUp = vm.substringAfter("// [T-titlegen-retry-not-retrying] Every candidate failed")
+        val gaveUp = lifecycle.substringAfter("// [T-titlegen-retry-not-retrying] Every candidate failed")
             .substringBefore("} catch (e: Exception) {")
         assertTrue(gaveUp.contains("titleGenerationAttempts = TITLE_MAX_ATTEMPTS"))
         assertTrue(gaveUp.contains("applyFallbackTitleFromFirstMessage(\"all title candidates failed\")"))
-        assertTrue("the single-model resolver is gone", !vm.contains("fun resolveTitleProvider("))
+        assertTrue("the single-model resolver is gone", !vm.contains("fun resolveTitleProvider(") && !lifecycle.contains("fun resolveTitleProvider("))
 
         // [T-sessions-cli-update] Regenerate Title moved to SessionTitleRegenerator.
         val list = ProductionSources.read("ui/sessions/SessionTitleRegenerator.kt")
-        assertTrue(list.contains("com.ai.assistance.quro.ui.chat.TitleCandidates.forSession("))
+        assertTrue(list.contains("com.ai.assistance.quro.provider.TitleCandidates.forSession("))
         assertTrue(list.contains("PrimarySource.parse(session.modelBinding)"))
-        assertTrue(list.contains("com.ai.assistance.quro.ui.chat.TitleCandidates.walk(candidates, origin = origin)"))
+        assertTrue(list.contains("com.ai.assistance.quro.provider.TitleCandidates.walk(candidates, origin = origin)"))
     }
 }

@@ -2864,11 +2864,11 @@ fun ChatScreen(
                     // [T-android-user-initiated-scheme-dispatch] The user
                     // tapped this link in a chat message — dispatch whatever
                     // scheme it carries.
-                    com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler
+                    com.ai.assistance.quro.browser.BrowserExternalSchemeHandler
                         .handle(
                             context,
                             action.url,
-                            com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler
+                            com.ai.assistance.quro.browser.BrowserExternalSchemeHandler
                                 .Origin.USER_INITIATED,
                         )
                 is ChatLinkAction.Web -> previewUrl = action.url
@@ -6674,7 +6674,7 @@ fun ChatScreen(
                             // evaluated lazily at correction time.
                             conversationContextProvider = { screen ->
                                 com.ai.assistance.quro.speech.correction.VoiceCorrection
-                                    .buildConversationContext(context, viewModel.messages.value, screen)
+                                    .buildConversationContext(context, viewModel.messages.value.toCorrectionTurns(), screen)
                             },
                             // [T-android-voice-viewport-context] What is on
                             // screen when correction starts (the list renders

@@ -62,7 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.ai.assistance.quro.data.db.ChatDao
+import com.ai.assistance.quro.data.repository.ChatRepository
 import com.ai.assistance.quro.data.model.ProviderConfig
 import com.ai.assistance.quro.data.model.ProviderType
 import com.ai.assistance.quro.logging.AppLogger
@@ -182,7 +182,7 @@ private fun segmentColors(): SegmentColors {
  */
 @Composable
 fun UsageStatsScreen(
-    chatDao: ChatDao,
+    chatRepository: ChatRepository,
     providerConfig: ProviderConfig? = null,
     onBack: () -> Unit,
 ) {
@@ -227,7 +227,7 @@ fun UsageStatsScreen(
         )
         try {
             val fresh = readForReload != reloadKey
-            report = UsageReportLoader.load(chatDao, query, fresh = fresh)
+            report = UsageReportLoader.load(chatRepository, query, fresh = fresh)
             readForReload = reloadKey
             loadedDay = LocalDate.now(zone)
         } catch (e: CancellationException) {

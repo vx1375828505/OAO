@@ -623,14 +623,14 @@ object HelperRunner {
      * bubbles: `name "title"`, its status word and a one-line summary of the
      * result. Port of iOS `AIChatViewModel.lastToolSnapshot`.
      */
-    fun lastToolSnapshot(messages: List<com.ai.assistance.quro.ui.chat.ChatMessage>): SubAgentToolSnapshot? {
+    fun lastToolSnapshot(messages: List<SubAgentBubble>): SubAgentToolSnapshot? {
         for (msg in messages.asReversed()) {
             if (msg.role != "assistant") continue
             val block = msg.toolBlocks.lastOrNull { it.kind == "tool_use" && it.toolStatus != null } ?: continue
             val word = when (block.toolStatus) {
-                com.ai.assistance.quro.ui.chat.ToolBlockStatus.SUCCESS -> "success"
-                com.ai.assistance.quro.ui.chat.ToolBlockStatus.FAILED, com.ai.assistance.quro.ui.chat.ToolBlockStatus.TIMEOUT -> "failed"
-                com.ai.assistance.quro.ui.chat.ToolBlockStatus.CANCELLED -> "cancelled"
+                "SUCCESS" -> "success"
+                "FAILED", "TIMEOUT" -> "failed"
+                "CANCELLED" -> "cancelled"
                 else -> "running"
             }
             var name = block.toolName.ifEmpty { "tool" }

@@ -161,7 +161,7 @@ class RootfsManager private constructor(private val context: Context) {
             // Write resolv.conf from system DNS (fallback to 8.8.8.8)
             refreshDns()
 
-            // Flag a fresh install so MirrorSpeedTestViewModel.autoDetectOnceIfNeeded()
+            // Flag a fresh install so MirrorRuntime.autoDetectOnceIfNeeded()
             // picks the fastest mirror for each category on first boot.
             context.getSharedPreferences("mirror_settings", Context.MODE_PRIVATE)
                 .edit()

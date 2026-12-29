@@ -65,7 +65,8 @@ class ImageBudgetCallSiteTest {
             Regex("""requestMessages = (\S+)""").findAll(between).map { it.groupValues[1] }.toList(),
         )
         assertTrue(between.contains("QueuedCallbackReminder.inject(requestMessages, it.text)"))
-        val build = vm.substringAfter("    fun build(input: Input, onOutbound").substringBefore("\n    }\n")
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
+        val build = rcb.substringAfter("    fun build(input: Input, onOutbound").substringBefore("\n    }\n")
         assertTrue(build.contains("val outbound = outbound(input, compactionTrace, orphanTrace)"))
         assertTrue(build.contains("val budgeted = applyRequestBudget(outbound, input.resolveAttachmentsRoot)"))
         assertTrue("byte audit sits outermost", build.contains("val messages = auditOutgoingPayload(budgeted, input.contextWindowTokens, findings)"))
@@ -78,7 +79,7 @@ class ImageBudgetCallSiteTest {
         // [T-image-real-tests] The elision moved to ImageBudget.applyRequestBudget, which the
         // ChatViewModel function delegates to — [T-ctx-builder] through the builder's stage 3.
         assertTrue(vm.contains("RequestContextBuilder.applyRequestBudget(messages, ::requestBudgetSpillRoot, ::onRequestBudgetPlan)"))
-        assertTrue(vm.contains("val applied = ImageBudget.applyRequestBudget(messages, resolveAttachmentsRoot)"))
+        assertTrue(rcb.contains("val applied = ImageBudget.applyRequestBudget(messages, resolveAttachmentsRoot)"))
         assertTrue(ProductionSources.read("provider/ImageBudget.kt").contains("ImageBudget.elidedImagePlaceholder(path)"))
     }
 

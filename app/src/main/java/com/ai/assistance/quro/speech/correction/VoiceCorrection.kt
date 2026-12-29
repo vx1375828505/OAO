@@ -127,7 +127,7 @@ object VoiceCorrection {
      */
     fun buildConversationContext(
         context: Context,
-        messages: List<com.ai.assistance.quro.ui.chat.ChatMessage>,
+        messages: List<CorrectionTurn>,
         screen: ScreenContextBuilder.Snapshot? = null,
     ): ConversationContext {
         ensureInitialized(context)
@@ -156,13 +156,13 @@ object VoiceCorrection {
      * lets the screen block drop the same reply's on-screen rows.
      */
     internal fun latestReply(
-        messages: List<com.ai.assistance.quro.ui.chat.ChatMessage>,
+        messages: List<CorrectionTurn>,
     ): ScreenContextBuilder.LatestReply? {
         for (msg in messages.asReversed()) {
             if (msg.role != "assistant") continue
             var text = msg.content
-            if (msg.toolBlocks.isNotEmpty()) {
-                val blockText = msg.toolBlocks.filter { it.isText }.joinToString("\n") { it.content }
+            if (msg.blocks.isNotEmpty()) {
+                val blockText = msg.blocks.filter { it.isText }.joinToString("\n") { it.content }
                 if (blockText.isNotBlank()) text = blockText
             }
             val stripped = TypedVocabularyBuilder.stripAttachmentMarkup(text).trim()
@@ -200,7 +200,7 @@ object VoiceCorrection {
      * can be unit-tested. See [buildConversationContext] for the rules.
      */
     internal fun toSourceMessages(
-        messages: List<com.ai.assistance.quro.ui.chat.ChatMessage>,
+        messages: List<CorrectionTurn>,
     ): List<CorrectionSourceMessage> = messages.mapNotNull { msg ->
         val role = when (msg.role) {
             "user" -> CorrectionSourceMessage.Role.USER
@@ -208,8 +208,8 @@ object VoiceCorrection {
             else -> return@mapNotNull null // drop system dividers / notices
         }
         var text = msg.content
-        if (role == CorrectionSourceMessage.Role.ASSISTANT && msg.toolBlocks.isNotEmpty()) {
-            val blockText = msg.toolBlocks
+        if (role == CorrectionSourceMessage.Role.ASSISTANT && msg.blocks.isNotEmpty()) {
+            val blockText = msg.blocks
                 .filter { it.isText }
                 .joinToString("\n") { it.content }
             if (blockText.isNotBlank()) text = blockText

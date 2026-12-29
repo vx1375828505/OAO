@@ -6,7 +6,8 @@ import com.ai.assistance.quro.data.db.AppDatabase
 import com.ai.assistance.quro.data.db.ChatSessionEntity
 import com.ai.assistance.quro.data.db.FolderMemberTitle
 import com.ai.assistance.quro.data.repository.ChatRepository
-import com.ai.assistance.quro.ui.chat.FolderOfferFormat.Recent
+import com.ai.assistance.quro.data.repository.FolderOfferFormat
+import com.ai.assistance.quro.data.repository.FolderOfferFormat.Recent
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -142,8 +143,8 @@ class AutoGroupFolderTitlesTest {
 
     @Test
     fun `production wiring`() {
-        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        val gen = vm.substringAfter("val autoGroupOn = com.ai.assistance.quro.ui.settings").substringBefore("Conversation:\\n")
+        val lifecycle = ProductionSources.read("ui/chat/ChatSessionLifecycle.kt")
+        val gen = lifecycle.substringAfter("val autoGroupOn = com.ai.assistance.quro.ui.settings").substringBefore("Conversation:\\n")
         // One query, and only when there is a group to offer (none when the toggle is off).
         assertEquals(1, gen.split("chatRepository.recentSessionTitlesByFolder()").size - 1)
         assertTrue(gen.indexOf("if (!autoGroupOn) emptyList() else {") < gen.indexOf("recentSessionTitlesByFolder()"))

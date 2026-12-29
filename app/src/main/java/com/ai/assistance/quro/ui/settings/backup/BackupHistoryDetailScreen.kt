@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.quro.R
 import com.ai.assistance.quro.backup.BackupCategory
 import com.ai.assistance.quro.backup.BackupHistory
+import com.ai.assistance.quro.backup.categoryNameRes
 import com.ai.assistance.quro.ui.components.MinisTextButton
 import com.ai.assistance.quro.ui.settings.SettingsScaffold
 import com.ai.assistance.quro.ui.settings.SettingsSection

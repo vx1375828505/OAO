@@ -94,6 +94,7 @@ import com.ai.assistance.quro.R
 import com.ai.assistance.quro.backup.BackupCategory
 import com.ai.assistance.quro.backup.BackupFormat
 import com.ai.assistance.quro.backup.BackupHistory
+import com.ai.assistance.quro.backup.categoryNameRes
 import com.ai.assistance.quro.ui.components.MinisMenu
 import com.ai.assistance.quro.ui.components.MinisButton
 import com.ai.assistance.quro.ui.components.MinisOutlinedButton
@@ -1859,18 +1860,6 @@ private fun CategorySwitchRow(
 @Composable
 internal fun categoryLabel(key: String): String =
     BackupCategory.fromKey(key)?.let { stringResource(categoryNameRes(it)) } ?: key
-
-/** Localized display name per category. */
-internal fun categoryNameRes(cat: BackupCategory): Int = when (cat) {
-    BackupCategory.CHATS -> R.string.backup_category_chats
-    BackupCategory.SHARED_FILES -> R.string.backup_category_shared_files
-    BackupCategory.SKILLS -> R.string.backup_category_skills
-    BackupCategory.MEMORY -> R.string.backup_category_memory
-    BackupCategory.PROVIDERS -> R.string.backup_category_providers
-    BackupCategory.MCP_SERVERS -> R.string.backup_category_mcp
-    BackupCategory.ENVIRONMENT_VARIABLES -> R.string.backup_category_env_vars
-    BackupCategory.VOICE_CORRECTIONS -> R.string.backup_category_voice
-}
 
 /**
  * Circular colored category icon — the Android counterpart of iOS

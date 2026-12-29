@@ -245,9 +245,9 @@ class ChatRepository(internal val dao: ChatDao) {
 
     /** [T-autogroup-folder-titles] Group id → newest member activity and newest-first titles. */
     internal suspend fun recentSessionTitlesByFolder(
-        perFolder: Int = com.ai.assistance.quro.ui.chat.FolderOfferFormat.FETCH_PER_FOLDER,
-    ): Map<String, com.ai.assistance.quro.ui.chat.FolderOfferFormat.Recent> =
-        com.ai.assistance.quro.ui.chat.FolderOfferFormat.group(dao.titledFolderMembers(), perFolder)
+        perFolder: Int = com.ai.assistance.quro.data.repository.FolderOfferFormat.FETCH_PER_FOLDER,
+    ): Map<String, com.ai.assistance.quro.data.repository.FolderOfferFormat.Recent> =
+        com.ai.assistance.quro.data.repository.FolderOfferFormat.group(dao.titledFolderMembers(), perFolder)
 
     /**
      * Move sessions into a group, or out of one when [folderId] is null.
@@ -957,6 +957,63 @@ class ChatRepository(internal val dao: ChatDao) {
         return s
     }
 
+    suspend fun listSessions(): List<ChatSessionEntity> =
+        dao.listSessions()
+
+    suspend fun listRecentMovableSessions(
+        excludeId: String,
+        limit: Int = 50,
+    ): List<ChatSessionEntity> =
+        dao.listRecentMovableSessions(excludeId, limit)
+
+    suspend fun earliestCreatedAt(ids: List<String>): Long? =
+        dao.earliestCreatedAt(ids)
+
+    suspend fun updateMemoryEnabled(
+        id: String,
+        enabled: Int,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updateMemoryEnabled(id, enabled, updatedAt)
+
+    suspend fun updateThinkingOverride(
+        id: String,
+        value: String?,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updateThinkingOverride(id, value, updatedAt)
+
+    suspend fun updatePinnedAt(
+        id: String,
+        pinnedAt: Long?,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updatePinnedAt(id, pinnedAt, updatedAt)
+
+    suspend fun updateSource(id: String, source: String?) =
+        dao.updateSource(id, source)
+
+    suspend fun updateLastMessage(
+        sessionId: String,
+        lastMessage: String?,
+        updatedAt: Long = System.currentTimeMillis(),
+    ) = dao.updateLastMessage(sessionId, lastMessage, updatedAt)
+
+    suspend fun deleteMessages(sessionId: String) =
+        dao.deleteMessages(sessionId)
+
+    suspend fun insertCompactMarker(marker: com.ai.assistance.quro.data.db.CompactMarkerEntity) =
+        dao.insertCompactMarker(marker)
+
+    suspend fun updateCompactMarker(marker: com.ai.assistance.quro.data.db.CompactMarkerEntity) =
+        dao.updateCompactMarker(marker)
+
+    suspend fun latestCompactMarker(sessionId: String): com.ai.assistance.quro.data.db.CompactMarkerEntity? =
+        dao.latestCompactMarker(sessionId)
+
+    suspend fun deleteCompactMarkers(sessionId: String) =
+        dao.deleteCompactMarkers(sessionId)
+
+    suspend fun deleteCompactMarker(id: String): Int =
+        dao.deleteCompactMarker(id)
+
     companion object {
         /** [T-android-error-persist-current-turn] parts_json of an error-carrier row. */
         internal const val ERROR_CARRIER_PARTS_JSON = "[]"
@@ -1028,7 +1085,7 @@ class ChatRepository(internal val dao: ChatDao) {
             // the attachment captions used to show in the list as raw text.
             // [T-md-inline-html] <br> → space, whitelisted style tags out, before
             // the regexes below and code-aware (code keeps its `<br>`).
-            return com.ai.assistance.quro.ui.markdown.InlineHtmlTags.stripForPreview(InternalTags.stripForPreview(raw))
+            return com.ai.assistance.quro.markdown.InlineHtmlTags.stripForPreview(InternalTags.stripForPreview(raw))
                 .replace(Regex("[\r\n]+"), " ")      // newlines → space
                 .replace(Regex("#{1,6}\\s"), "")      // headings: ## Title → Title
                 .replace(Regex("\\*{1,3}|_{1,3}"), "")// bold/italic markers

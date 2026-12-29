@@ -1,9 +1,7 @@
 package com.ai.assistance.quro.core.novel
 
 import android.content.Context
-import android.graphics.Typeface
 import android.util.Log
-import androidx.compose.ui.text.font.FontFamily
 import com.ai.assistance.quro.network.NetworkHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -246,18 +244,5 @@ object NovelFontStore {
             val f = File(dir, name)
             !f.isFile || f.delete()
         }
-    }
-
-    /**
-     * 把缓存文件包成 [FontFamily]。未就绪返回 null，由调用方回退 `FontFamily.Serif`。
-     *
-     * ⚠️ `Typeface.createFromFile` 有实打实的解析开销，**必须在外层 remember 住**，
-     * 不要在每帧/每次重组里调它。
-     */
-    fun fontFamily(context: Context): FontFamily? {
-        val f = cachedFile(context) ?: return null
-        return runCatching { FontFamily(Typeface.createFromFile(f)) }
-            .onFailure { Log.w(TAG, "fontFamily: 字体解析失败", it) }
-            .getOrNull()
     }
 }

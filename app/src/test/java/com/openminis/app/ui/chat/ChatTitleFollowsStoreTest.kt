@@ -103,8 +103,9 @@ class ChatTitleFollowsStoreTest {
         assertTrue(vm.contains("realSessionId = session.id\n        followStoredTitle(session.id)"))
         assertEquals(2, Regex("""followStoredTitle\((sessionId|session\.id)\)""").findAll(vm).count())
         // The auto title checks the STORED title right before it writes.
-        val write = vm.indexOf("chatRepository.updateSessionTitleAndCategory(sid, title, category)\n                    withContext(Dispatchers.Main) {")
-        val guard = vm.indexOf("if (!SessionTitleRules.autoTitleMayReplace(storedNow, UNTITLED_SESSION_TITLE)) {")
+        val lifecycle = ProductionSources.read("ui/chat/ChatSessionLifecycle.kt")
+        val write = lifecycle.indexOf("chatRepository.updateSessionTitleAndCategory(sid, title, category)\n                    withContext(Dispatchers.Main) {")
+        val guard = lifecycle.indexOf("if (!SessionTitleRules.autoTitleMayReplace(storedNow, ChatViewModel.UNTITLED_SESSION_TITLE)) {")
         assertTrue(guard in 1 until write && write - guard < 500)
         // The list's regenerate still writes through the repository the chat observes.
         // [T-sessions-cli-update] Regenerate Title moved to SessionTitleRegenerator.

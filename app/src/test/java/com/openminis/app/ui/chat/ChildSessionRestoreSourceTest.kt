@@ -36,7 +36,8 @@ class ChildSessionRestoreSourceTest {
         val restore = vm.substringAfter("private suspend fun restoreChildHelperConfig")
             .substringBefore("private suspend fun grantedToolsForResume")
         assertTrue(restore.contains("HelperConfigRestore.build"))
-        assertTrue(restore.contains("tasksOfParent"))
+        assertTrue(restore.contains("CollabFeed.findTaskForChild"))
+        assertTrue(ProductionSources.read("agent/runtime/CollabFeed.kt").contains("tasksOfParent"))
         assertTrue(restore.contains("helperConfig = restored"))
     }
 

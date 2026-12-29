@@ -256,8 +256,8 @@ internal suspend fun chatShareFirstMessageDate(
 ): Long? {
     val first = covered.firstOrNull() ?: return null
     val ids = (listOf(first.id.substringBefore('#')) + first.sourceDbIds).distinct()
-    val dao = (appContext as? com.ai.assistance.quro.MinisApp)?.chatRepositoryOrNull?.dao ?: return first.completedAt
+    val repo = (appContext as? com.ai.assistance.quro.MinisApp)?.chatRepositoryOrNull ?: return first.completedAt
     return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        runCatching { dao.earliestCreatedAt(ids) }.getOrNull()
+        runCatching { repo.earliestCreatedAt(ids) }.getOrNull()
     } ?: first.completedAt
 }

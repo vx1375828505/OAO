@@ -127,9 +127,9 @@ class LlmCorrectionStrategy internal constructor(
         internal fun resolveCandidates(repository: ProviderRepository): List<CorrectionModel> {
             fun ring(groupId: String?): List<ModelEntry> {
                 val group = groupId?.let { repository.group(it) } ?: return emptyList()
-                return com.ai.assistance.quro.ui.chat.TitleCandidates
+                return com.ai.assistance.quro.provider.TitleCandidates
                     .expandGroup(group, repository.availableMemberEntries(group), ROUTER_SESSION)
-                    .filter { com.ai.assistance.quro.ui.chat.TitleCandidates.isTitleEligible(it) }
+                    .filter { com.ai.assistance.quro.provider.TitleCandidates.isTitleEligible(it) }
             }
             fun strategy(groupId: String?) =
                 groupId?.let { repository.group(it) }?.fallbackStrategy ?: FallbackStrategy.default

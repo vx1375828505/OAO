@@ -271,8 +271,8 @@ class GlobalShellThrottleTest {
 
     @Test
     fun `the shell tool appends the queue note last`() {
-        val vm = File("src/main/java/com/ai/assistance/quro/ui/chat/ChatViewModel.kt").readText()
-        val tail = vm.substringAfter("val withBashReminder = bashReminder?.let")
+        val toolExec = File("src/main/java/com/ai/assistance/quro/ui/chat/ChatToolExecutor.kt").readText()
+        val tail = toolExec.substringAfter("val withBashReminder = bashReminder?.let")
         assertTrue(tail.contains("val withReminder = result.queueNote?.let { \"\$withBashReminder\\n\\n\$it\" } ?: withBashReminder"))
         assertTrue(tail.indexOf("output = withReminder,") > 0)
     }

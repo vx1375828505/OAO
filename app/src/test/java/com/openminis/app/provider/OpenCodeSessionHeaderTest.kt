@@ -237,9 +237,9 @@ class OpenCodeSessionHeaderTest {
         // [T-sessions-cli-update] Regenerate Title moved to SessionTitleRegenerator.
         val list = ProductionSources.read("ui/sessions/SessionTitleRegenerator.kt")
         assertTrue(list.contains("providerRepository, context, entry, sessionId = id,"))
-        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        assertTrue(vm.contains("TitleCandidates.providerFor(providerRepository, context, entry, activeSessionId)"))
-        val titles = ProductionSources.read("ui/chat/TitleCandidates.kt")
+        val lifecycle = ProductionSources.read("ui/chat/ChatSessionLifecycle.kt")
+        assertTrue(lifecycle.contains("TitleCandidates.providerFor(providerRepository, host.context, entry, host.activeSessionId)"))
+        val titles = ProductionSources.read("provider/TitleCandidates.kt")
         assertTrue(titles.contains("sessionId = sessionId, overrides = entry.overrides"))
         val modelUse = ProductionSources.read("sandbox/offload/ModelUseOffloadHandler.kt")
         // [T-offload-caller-session] f83976520: the request's session is resolved

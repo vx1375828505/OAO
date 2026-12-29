@@ -78,7 +78,7 @@ class ScheduledTasksViewModel(private val appContext: Context) : ViewModel() {
         if (!ready()) return@withContext emptyList()
         // [T-child-session-leak] A scheduled task's target picker is a
         // user-facing session list: hide agent child sessions.
-        val childIds = app.chatRepository.dao.listSessions().filter { it.isChild }.map { it.id }.toSet()
+        val childIds = app.chatRepository.listSessions().filter { it.isChild }.map { it.id }.toSet()
         app.chatRepository.querySessionsMeta(
             sessionIds = null, keywords = null, limit = limit, startMs = null, endMs = null,
         ).filter { it.id !in childIds }.map {
@@ -139,7 +139,7 @@ class ScheduledTasksViewModel(private val appContext: Context) : ViewModel() {
             sb.toString()
         }.getOrNull() ?: ""
         // [T-md-inline-html] <br> → space, whitelisted style tags out (code untouched).
-        return com.ai.assistance.quro.ui.markdown.InlineHtmlTags.stripForPreview(text)
+        return com.ai.assistance.quro.markdown.InlineHtmlTags.stripForPreview(text)
             .trim().replace('\n', ' ').take(80).ifBlank { "(empty)" }
     }
 

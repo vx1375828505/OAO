@@ -15,13 +15,13 @@ package com.ai.assistance.quro.ui.chat
 object StopConfirmPolicy {
 
     /** Appearance pref key; same name as iOS `@AppStorage("chat.confirmBeforeStopping")`. */
-    const val SETTINGS_KEY = "chat.confirmBeforeStopping"
+    const val SETTINGS_KEY = com.ai.assistance.quro.prefs.AppearanceKeys.KEY_CONFIRM_BEFORE_STOPPING
 
     /**
      * [T-stop-mode-longpress] Default OFF (stop at once), as on iOS; opt in from
      * Settings > Appearance, the stop button's long-press, or minis-config.
      */
-    const val DEFAULT_ENABLED = false
+    const val DEFAULT_ENABLED = com.ai.assistance.quro.prefs.AppearanceKeys.CONFIRM_BEFORE_STOPPING_DEFAULT
 
     enum class TapAction {
         /**

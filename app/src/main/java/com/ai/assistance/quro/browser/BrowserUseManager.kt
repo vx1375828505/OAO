@@ -510,7 +510,7 @@ class BrowserUseManager(
                 detail: android.webkit.RenderProcessGoneDetail?,
             ): Boolean {
                 isRendererDead = true
-                return com.ai.assistance.quro.ui.webview.WebViewRenderProcess
+                return com.ai.assistance.quro.webview.WebViewRenderProcess
                     .handle("BrowserUseManager", detail)
             }
 
@@ -538,11 +538,11 @@ class BrowserUseManager(
                 // so any navigation here came from the PAGE, not a tap. Keep
                 // T318's block — otherwise a page the agent visits can throw
                 // the user into another app mid-task.
-                return com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler
+                return com.ai.assistance.quro.browser.BrowserExternalSchemeHandler
                     .handle(
                         view.context,
                         request.url,
-                        com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler
+                        com.ai.assistance.quro.browser.BrowserExternalSchemeHandler
                             .Origin.AGENT_BACKGROUND,
                     )
             }

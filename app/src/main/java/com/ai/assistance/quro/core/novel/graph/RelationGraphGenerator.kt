@@ -2,11 +2,9 @@ package com.ai.assistance.quro.core.novel.graph
 
 import android.content.Context
 import android.util.Log
-import com.ai.assistance.quro.MinisApp
-import com.ai.assistance.quro.agent.runtime.TurnContext
-import com.ai.assistance.quro.agent.runtime.TurnStatus
+import com.ai.assistance.quro.core.novel.NovelHostRuntime
+import com.ai.assistance.quro.core.novel.NovelTurnStatus
 import com.ai.assistance.quro.core.tools.novel.RelationGraphTool
-import com.ai.assistance.quro.debug.HeadlessChatRunner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,34 +44,33 @@ object RelationGraphGenerator {
 
     /** 开始重新生成；已经在跑就返回 false。 */
     fun start(context: Context, workId: String, workTitle: String): Boolean {
-        val app = context.applicationContext as? MinisApp ?: return false
+        val host = NovelHostRuntime.portOrNull() ?: return false
         synchronized(this) {
             if (isRunning(workId)) return false
             _states.update { it + (workId to State.Running("", System.currentTimeMillis())) }
         }
         scope.launch {
             val result = runCatching {
-                val modelId = app.providerRepository.allVisibleEntries().firstOrNull()?.baseModel?.id
-                    ?: error("还没有可用的模型，先在设置里加一个")
-                val session = app.chatRepository.createSession(
+                val modelId = host.defaultModelId()
+                val sessionId = host.createSession(
                     modelId = modelId,
                     title = "关系图 · ${workTitle.take(24)}",
                     memoryEnabled = false,
                 )
                 // 不指定模型 = 跟随用户的默认模型组（和新开对话一样）。
-                runCatching { HeadlessChatRunner.applyModelOverride(app, session.id, null, null) }
-                _states.update { it + (workId to State.Running(session.id, System.currentTimeMillis())) }
-                HeadlessChatRunner.runTurn(
-                    session.id,
-                    prompt(workId, workTitle),
-                    TurnContext(context = app, sessionId = session.id, timeoutMs = TIMEOUT_MS),
+                runCatching { host.applyModelOverride(sessionId, null, null) }
+                _states.update { it + (workId to State.Running(sessionId, System.currentTimeMillis())) }
+                host.runTurn(
+                    sessionId = sessionId,
+                    prompt = prompt(workId, workTitle),
+                    timeoutMs = TIMEOUT_MS,
                 )
             }
             val state = result.fold(
                 onSuccess = { r ->
                     when (r.status) {
-                        TurnStatus.COMPLETED -> State.Done(System.currentTimeMillis(), r.text.orEmpty().trim().take(400))
-                        TurnStatus.TIMEOUT -> State.Failed("读得太久，先停下了；已经认出来的人物和关系都留在图里")
+                        NovelTurnStatus.COMPLETED -> State.Done(System.currentTimeMillis(), r.text.orEmpty().trim().take(400))
+                        NovelTurnStatus.TIMEOUT -> State.Failed("读得太久，先停下了；已经认出来的人物和关系都留在图里")
                         else -> State.Failed(r.error?.take(200) ?: "没有跑完（${r.status.wire}）")
                     }
                 },

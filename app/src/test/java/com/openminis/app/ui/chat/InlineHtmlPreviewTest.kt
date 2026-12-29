@@ -2,7 +2,7 @@ package com.ai.assistance.quro.ui.chat
 
 import com.ai.assistance.quro.data.repository.ChatRepository
 import com.ai.assistance.quro.data.repository.SessionSearch
-import com.ai.assistance.quro.ui.markdown.InlineHtmlTags
+import com.ai.assistance.quro.markdown.InlineHtmlTags
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals

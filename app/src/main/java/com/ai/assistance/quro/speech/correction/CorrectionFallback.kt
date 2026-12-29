@@ -36,7 +36,7 @@ data class CorrectionModel(
  *
  * Reuses the chat's pieces rather than a parallel mechanism (owner decision,
  * 2026-10-15): the candidates are the groups' available members in router
- * order ([com.ai.assistance.quro.ui.chat.TitleCandidates.expandGroup]), and what a
+ * order ([com.ai.assistance.quro.provider.TitleCandidates.expandGroup]), and what a
  * failure does is the agent loop's rule for the failed model's group - see
  * [decide].
  *
@@ -53,7 +53,7 @@ object CorrectionFallback {
 
     /** The chat's same-model retry ladder (1 s, 2 s, 4 s). */
     val SAME_MODEL_RETRY_DELAYS_MS: List<Long> =
-        com.ai.assistance.quro.ui.chat.ChatViewModel.AUTO_RETRY_DELAYS_SEC.map { it * 1000L }
+        com.ai.assistance.quro.provider.AutoRetryDelays.SEC.map { it * 1000L }
 
     /** Sub members first, then primary members not already listed. */
     fun order(

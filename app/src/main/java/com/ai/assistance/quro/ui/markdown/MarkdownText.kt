@@ -1,5 +1,7 @@
 package com.ai.assistance.quro.ui.markdown
 
+import com.ai.assistance.quro.markdown.InlineHtmlTags
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -528,11 +530,11 @@ private fun InlineContent(
             val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
             // [T-android-user-initiated-scheme-dispatch] User tapped a link
             // in rendered markdown — dispatch any scheme.
-            val handled = com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler
+            val handled = com.ai.assistance.quro.browser.BrowserExternalSchemeHandler
                 .handle(
                     context,
                     url,
-                    com.ai.assistance.quro.ui.browser.BrowserExternalSchemeHandler
+                    com.ai.assistance.quro.browser.BrowserExternalSchemeHandler
                         .Origin.USER_INITIATED,
                 )
             if (handled) return@LinkInteractionListener

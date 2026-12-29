@@ -130,7 +130,7 @@ fun MoveToSessionSheet(
     // authoritative bounded query, so a stale or over-long seed is corrected
     // within a frame or two rather than being what the user acts on.
     val seeded by remember(currentSessionId) {
-        chatRepository.dao.observeSessions()
+        chatRepository.observeSessions()
             .map { all ->
                 all.asSequence()
                     .filter { it.id != currentSessionId && !it.isChild }
@@ -149,7 +149,7 @@ fun MoveToSessionSheet(
             // [T-android-moveto-perf] Both that exclusion and the cap now live
             // in SQL; see ChatDao.listRecentMovableSessions for why the filter
             // has to precede the LIMIT.
-            chatRepository.dao.listRecentMovableSessions(
+            chatRepository.listRecentMovableSessions(
                 excludeId = currentSessionId,
                 limit = MOVE_TO_SESSION_LIMIT,
             )

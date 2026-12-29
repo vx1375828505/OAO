@@ -341,9 +341,10 @@ class CompactionDecisionTest {
         assertTrue(vm.contains("val state = learned?.let { seeded.carryingOver(it) } ?: seeded"))
         assertTrue("carry-over only within the same session",
             vm.contains("val learned = if (sid.isNotEmpty() && calibrationSessionId == sid) {"))
-        assertTrue(vm.contains("val drop = ContextSizeMeter.warmUpDrop("))
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
+        assertTrue(rcb.contains("val drop = ContextSizeMeter.warmUpDrop("))
         assertTrue("warm-up decided once per marker",
-            vm.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)") &&
+            rcb.contains("if (trim.decided) compaction.recordWarmUpDrop(marker.id, preAnchorPruned.size - trim.kept.size)") &&
                 vm.contains("recordWarmUpDrop = { id, drop -> warmUpDropByMarker[id] = drop },"))
         assertTrue("a rejection spends the valve", vm.contains("        sentPastExtrapolatedLimitThisLoop = true\n        AppLogger.warning("))
         assertTrue("an accepted request re-arms the valve",
@@ -354,7 +355,7 @@ class CompactionDecisionTest {
         assertTrue("no revert mid-stream", revert.contains("if (_isStreaming.value) {"))
         assertTrue("no revert mid-compaction", revert.contains("if (_isCompacting.value) {"))
         assertTrue("falls back to the previous marker, not to none",
-            revert.contains("val next = chatRepository.dao.latestCompactMarker(sid)") && revert.contains("_cachedLatestMarker = next"))
+            revert.contains("val next = chatRepository.latestCompactMarker(sid)") && revert.contains("_cachedLatestMarker = next"))
         assertTrue("reloads through loadSession, which re-seeds the calibration", revert.contains("reloadSessionFromDb()"))
     }
 }

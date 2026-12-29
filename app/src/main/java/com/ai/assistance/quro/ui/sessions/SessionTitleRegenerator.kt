@@ -91,17 +91,17 @@ class SessionTitleRegenerator(
                 // in the order the agent loop falls back through it — not just
                 // its first member. T334 eligibility and availability are
                 // applied inside. See TitleCandidates.
-                val candidates = com.ai.assistance.quro.ui.chat.TitleCandidates.forSession(
+                val candidates = com.ai.assistance.quro.provider.TitleCandidates.forSession(
                     providerRepository,
                     sessionId = id,
-                    primary = com.ai.assistance.quro.ui.chat.TitleCandidates.PrimarySource.parse(session.modelBinding),
+                    primary = com.ai.assistance.quro.provider.TitleCandidates.PrimarySource.parse(session.modelBinding),
                     sessionModelId = session.modelId,
                 )
-                val written = com.ai.assistance.quro.ui.chat.TitleCandidates.walk(candidates, origin = origin) { entry ->
+                val written = com.ai.assistance.quro.provider.TitleCandidates.walk(candidates, origin = origin) { entry ->
                     // [T-android-opencode-subtask-session] Regenerate is this
                     // chat's traffic: tagged with the chat's id so an OpenCode
                     // Go title model gets `x-opencode-session`.
-                    val provider = com.ai.assistance.quro.ui.chat.TitleCandidates.providerFor(
+                    val provider = com.ai.assistance.quro.provider.TitleCandidates.providerFor(
                         providerRepository, context, entry, sessionId = id,
                     ) ?: return@walk null
                     AppLogger.info(

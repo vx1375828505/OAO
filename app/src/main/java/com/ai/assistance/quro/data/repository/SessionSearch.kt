@@ -335,7 +335,7 @@ object SessionSearch {
             // [T-md-inline-html] The snippet reads like the preview: <br> → space,
             // style tags out, code untouched. A term only the raw text holds (a
             // search for "<b>") still finds its line there.
-            val shown = com.ai.assistance.quro.ui.markdown.InlineHtmlTags.stripForPreview(t)
+            val shown = com.ai.assistance.quro.markdown.InlineHtmlTags.stripForPreview(t)
             (hitLine(shown) ?: hitLine(t))?.let { (line, term) -> return readable(line, term) }
         }
         for (p in parts) {

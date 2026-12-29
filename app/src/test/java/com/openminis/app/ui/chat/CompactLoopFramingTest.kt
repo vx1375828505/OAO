@@ -207,8 +207,9 @@ class CompactLoopFramingTest {
         assertTrue(vm.contains("Do not invent ongoing objectives or carry-over tasks from old turns"))
         assertTrue(vm.contains("NOT a \"todo\" or \"pending\" list"))
         // Summary wrapper at read time: newest user instruction wins.
-        assertTrue(vm.contains("The user's most recent message (below or in the next turn) takes precedence"))
-        assertTrue(vm.contains("do not resume the old plan from this summary"))
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
+        assertTrue(rcb.contains("The user's most recent message (below or in the next turn) takes precedence"))
+        assertTrue(rcb.contains("do not resume the old plan from this summary"))
         // Split-and-merge: textual join, halves get NO previous summary, depth cap 3.
         assertTrue(vm.contains("val summary1 = generateCompactSummaryWithSplitting(firstHalf, null, depth + 1)"))
         assertTrue(vm.contains("val summary2 = generateCompactSummaryWithSplitting(secondHalf, null, depth + 1)"))

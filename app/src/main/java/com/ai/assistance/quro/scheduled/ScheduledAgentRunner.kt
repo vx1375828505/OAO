@@ -480,9 +480,7 @@ object ScheduledAgentRunner {
             val parentVm = HeadlessChatRunner.viewModelFor(app, parentSid)
             // [T-android-vm-store-dual-pool] The CHILD is tagged; `parentVm`
             // above is a normal session and deliberately keeps the default.
-            HeadlessChatRunner.viewModelFor(
-                app, child.id, com.ai.assistance.quro.ui.chat.ChatViewModelStore.PoolKind.CHILD,
-            ).also {
+            HeadlessChatRunner.childViewModelFor(app, child.id).also {
                 it.helperConfig = com.ai.assistance.quro.agent.jobs.HelperConfig(
                     parentSessionId = parentSid, parentToolUseId = "", jobId = job.id,
                     maxTurns = com.ai.assistance.quro.agent.jobs.HelperRunner.MAX_TURNS, title = title, tierUsed = resolution.tierUsed,

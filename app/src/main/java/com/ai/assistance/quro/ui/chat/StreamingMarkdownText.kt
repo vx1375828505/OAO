@@ -4448,7 +4448,7 @@ internal fun safeInlineSplitOffset(text: String): Int {
 private fun parseInline(text: String, colors: MdColors): AnnotatedString {
     return buildAnnotatedString {
         // [T-md-inline-html] Built on the first whitelisted open tag only.
-        var htmlPairs: com.ai.assistance.quro.ui.markdown.InlineHtmlTags.LazyPairs? = null
+        var htmlPairs: com.ai.assistance.quro.markdown.InlineHtmlTags.LazyPairs? = null
         var i = 0
         while (i < text.length) {
             when {
@@ -4587,12 +4587,12 @@ private fun parseInline(text: String, colors: MdColors): AnnotatedString {
                 }
                 // [T-md-inline-html] `&lt;br&gt;` is the literal text `<br>`: the
                 // decoded character is appended and never scanned as a tag.
-                text[i] == '&' && com.ai.assistance.quro.ui.markdown.InlineHtmlTags.entityAt(text, i) != null -> i += appendEntity(text, i)
+                text[i] == '&' && com.ai.assistance.quro.markdown.InlineHtmlTags.entityAt(text, i) != null -> i += appendEntity(text, i)
                 // [T-md-inline-html] <br> and the few whitelisted inline tags.
-                text[i] == '<' && com.ai.assistance.quro.ui.markdown.InlineHtmlTags.mayStartTag(text, i) -> {
+                text[i] == '<' && com.ai.assistance.quro.markdown.InlineHtmlTags.mayStartTag(text, i) -> {
                     val next = appendInlineHtml(
                         text, i, colors,
-                        htmlPairs ?: com.ai.assistance.quro.ui.markdown.InlineHtmlTags.LazyPairs(text).also { htmlPairs = it },
+                        htmlPairs ?: com.ai.assistance.quro.markdown.InlineHtmlTags.LazyPairs(text).also { htmlPairs = it },
                     )
                     if (next == -1) { append('<'); i++ } else i = next
                 }
@@ -4608,7 +4608,7 @@ private fun parseInline(text: String, colors: MdColors): AnnotatedString {
 
 /**
  * [T-md-inline-html] Renders the `<br>` or whitelisted inline tag pair at [i]
- * (see [com.ai.assistance.quro.ui.markdown.InlineHtmlTags]) and returns the offset
+ * (see [com.ai.assistance.quro.markdown.InlineHtmlTags]) and returns the offset
  * after it, or -1 when [i] starts no supported tag - including an open tag
  * whose close has not arrived on this line yet, which the caller then shows
  * literally. Tag content is parsed again, so markdown inside nests.
@@ -4617,9 +4617,9 @@ private fun AnnotatedString.Builder.appendInlineHtml(
     text: String,
     i: Int,
     colors: MdColors,
-    pairs: com.ai.assistance.quro.ui.markdown.InlineHtmlTags.LazyPairs,
+    pairs: com.ai.assistance.quro.markdown.InlineHtmlTags.LazyPairs,
 ): Int {
-    val tags = com.ai.assistance.quro.ui.markdown.InlineHtmlTags
+    val tags = com.ai.assistance.quro.markdown.InlineHtmlTags
     val br = tags.brLength(text, i)
     if (br > 0) {
         append('\n')
@@ -4630,7 +4630,7 @@ private fun AnnotatedString.Builder.appendInlineHtml(
     val close = pairs.closeOf(i)
     if (close == -1) return -1
     val content = text.substring(start, close)
-    if (open.kind == com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind.CODE) {
+    if (open.kind == com.ai.assistance.quro.markdown.InlineHtmlTags.Kind.CODE) {
         // Same look as a `…` span; its content is literal, like code.
         val codeStyle = SpanStyle(fontFamily = FontFamily.Monospace, color = colors.inlineCodeText)
         withStyle(codeStyle) { append("\u2006") }
@@ -4648,31 +4648,31 @@ private fun AnnotatedString.Builder.appendInlineHtml(
 
 /** Appends the entity at [i] decoded and returns its source length, or 0 when there is none. */
 private fun AnnotatedString.Builder.appendEntity(text: String, i: Int): Int {
-    val entity = com.ai.assistance.quro.ui.markdown.InlineHtmlTags.entityAt(text, i) ?: return 0
+    val entity = com.ai.assistance.quro.markdown.InlineHtmlTags.entityAt(text, i) ?: return 0
     append(entity.first)
     return entity.second
 }
 
 /** [T-md-inline-html] The span for a whitelisted style tag (`<code>` is drawn as code). */
-private fun inlineHtmlSpan(kind: com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind): SpanStyle = when (kind) {
-    com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
-    com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
-    com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind.UNDERLINE -> SpanStyle(textDecoration = TextDecoration.Underline)
-    com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind.STRIKE -> SpanStyle(textDecoration = TextDecoration.LineThrough)
-    com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind.SUB -> SpanStyle(
+private fun inlineHtmlSpan(kind: com.ai.assistance.quro.markdown.InlineHtmlTags.Kind): SpanStyle = when (kind) {
+    com.ai.assistance.quro.markdown.InlineHtmlTags.Kind.BOLD -> SpanStyle(fontWeight = FontWeight.Bold)
+    com.ai.assistance.quro.markdown.InlineHtmlTags.Kind.ITALIC -> SpanStyle(fontStyle = FontStyle.Italic)
+    com.ai.assistance.quro.markdown.InlineHtmlTags.Kind.UNDERLINE -> SpanStyle(textDecoration = TextDecoration.Underline)
+    com.ai.assistance.quro.markdown.InlineHtmlTags.Kind.STRIKE -> SpanStyle(textDecoration = TextDecoration.LineThrough)
+    com.ai.assistance.quro.markdown.InlineHtmlTags.Kind.SUB -> SpanStyle(
         baselineShift = androidx.compose.ui.text.style.BaselineShift.Subscript,
         fontSize = androidx.compose.ui.unit.TextUnit(0.75f, androidx.compose.ui.unit.TextUnitType.Em),
     )
-    com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind.SUP -> SpanStyle(
+    com.ai.assistance.quro.markdown.InlineHtmlTags.Kind.SUP -> SpanStyle(
         baselineShift = androidx.compose.ui.text.style.BaselineShift.Superscript,
         fontSize = androidx.compose.ui.unit.TextUnit(0.75f, androidx.compose.ui.unit.TextUnitType.Em),
     )
-    com.ai.assistance.quro.ui.markdown.InlineHtmlTags.Kind.CODE -> SpanStyle(fontFamily = FontFamily.Monospace)
+    com.ai.assistance.quro.markdown.InlineHtmlTags.Kind.CODE -> SpanStyle(fontFamily = FontFamily.Monospace)
 }
 
 /** Recursively parse inline markdown within a styled span. */
 private fun AnnotatedString.Builder.appendRecursive(text: String, colors: MdColors) {
-    var htmlPairs: com.ai.assistance.quro.ui.markdown.InlineHtmlTags.LazyPairs? = null
+    var htmlPairs: com.ai.assistance.quro.markdown.InlineHtmlTags.LazyPairs? = null
     var i = 0
     while (i < text.length) {
         when {
@@ -4743,12 +4743,12 @@ private fun AnnotatedString.Builder.appendRecursive(text: String, colors: MdColo
                     } else { append(text[i]); i++ }
                 } else { append(text[i]); i++ }
             }
-            text[i] == '&' && com.ai.assistance.quro.ui.markdown.InlineHtmlTags.entityAt(text, i) != null -> i += appendEntity(text, i)
+            text[i] == '&' && com.ai.assistance.quro.markdown.InlineHtmlTags.entityAt(text, i) != null -> i += appendEntity(text, i)
             // [T-md-inline-html] `**<b>x</b>**`, `**a<br>b**`.
-            text[i] == '<' && com.ai.assistance.quro.ui.markdown.InlineHtmlTags.mayStartTag(text, i) -> {
+            text[i] == '<' && com.ai.assistance.quro.markdown.InlineHtmlTags.mayStartTag(text, i) -> {
                 val next = appendInlineHtml(
                     text, i, colors,
-                    htmlPairs ?: com.ai.assistance.quro.ui.markdown.InlineHtmlTags.LazyPairs(text).also { htmlPairs = it },
+                    htmlPairs ?: com.ai.assistance.quro.markdown.InlineHtmlTags.LazyPairs(text).also { htmlPairs = it },
                 )
                 if (next == -1) { append('<'); i++ } else i = next
             }

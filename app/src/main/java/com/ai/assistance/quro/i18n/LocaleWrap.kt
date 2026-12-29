@@ -5,8 +5,8 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import android.view.View
-import com.ai.assistance.quro.ui.settings.KEY_LANGUAGE
-import com.ai.assistance.quro.ui.settings.PREF_APPEARANCE
+import com.ai.assistance.quro.prefs.AppearanceKeys.KEY_LANGUAGE
+import com.ai.assistance.quro.prefs.AppearanceKeys.PREF_APPEARANCE
 import java.util.Locale
 
 /**

@@ -58,8 +58,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import com.ai.assistance.quro.data.db.ChatDao
 import com.ai.assistance.quro.data.db.ChatSessionEntity
+import com.ai.assistance.quro.data.repository.ChatRepository
 import com.ai.assistance.quro.data.session.SessionStorage
 import com.ai.assistance.quro.data.session.SessionTree
 import kotlinx.coroutines.Dispatchers
@@ -588,7 +588,7 @@ private fun StorageSelectionBar(
 @Composable
 fun SessionStorageDetailScreen(
     sessionId: String,
-    chatDao: ChatDao,
+    chatRepository: ChatRepository,
     onBack: () -> Unit,
     onBrowseFiles: (rootPath: String) -> Unit = {},
     // [T-android-storage-usage-cache] Every measurement this page makes is
@@ -614,8 +614,8 @@ fun SessionStorageDetailScreen(
     fun reload() {
         scope.launch {
             withContext(Dispatchers.IO) {
-                session = chatDao.getSession(sessionId)
-                val parentOf = chatDao.listSessions().associate { it.id to it.parentSessionId }
+                session = chatRepository.getSession(sessionId)
+                val parentOf = chatRepository.listSessions().associate { it.id to it.parentSessionId }
                 val members = SessionTree.membersOf(sessionId, parentOf).ifEmpty { listOf(sessionId) }
                 memberIds = members
                 minisSize = members.sumOf { storage.minisSize(it) }

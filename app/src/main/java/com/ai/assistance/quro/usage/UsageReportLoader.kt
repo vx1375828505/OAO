@@ -2,6 +2,7 @@ package com.ai.assistance.quro.usage
 
 import com.ai.assistance.quro.data.db.ChatDao
 import com.ai.assistance.quro.data.db.UsageRowRecord
+import com.ai.assistance.quro.data.repository.ChatRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -26,6 +27,12 @@ object UsageReportLoader {
     private class Rows(val sinceMs: Long, val readAtMs: Long, val rows: List<UsageRow>)
 
     @Volatile private var cached: Rows? = null
+
+    suspend fun load(
+        chatRepository: ChatRepository,
+        query: UsageQuery,
+        fresh: Boolean = true,
+    ): UsageReport = load(chatRepository.dao, query, fresh = fresh)
 
     /**
      * The report for [query]. Rows come from the cache when one read for the

@@ -183,9 +183,10 @@ class UserAskCenterTest {
         // Dispatcher.
         // Dispatcher: refuses when not exposed ([T-user-ask-exposure-guard]), else runs the card.
         // [T-user-ask-deferred] ...a deferred run gets the immediate call, any other the waiting one.
-        val dispatch = vm.substringAfter("com.ai.assistance.quro.agent.userask.UserAskPromptText.TOOL_NAME -> if (!userAskExposedThisRun) {").take(2000)
-        assertTrue(dispatch.contains("} else if (userAskDeferredThisRun) {"))
-        assertTrue(dispatch.contains("} else\n                com.ai.assistance.quro.agent.userask.UserAskToolRunner.execute("))
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
+        val dispatch = toolExec.substringAfter("UserAskPromptText.TOOL_NAME -> if (!host.userAskExposedThisRun) {").take(2000)
+        assertTrue(dispatch.contains("} else if (host.userAskDeferredThisRun) {"))
+        assertTrue(dispatch.contains("} else {\n                UserAskToolRunner.execute("))
         // Stop and a new user message.
         val cancel = vm.substringAfter("    fun cancelStream(keepBackground: Boolean = false) {").substringBefore("\n    }\n")
         assertTrue(cancel.contains("UserAskCenter.dismissPending(\n            activeSessionId, com.ai.assistance.quro.agent.userask.UserAskDismissReason.STOPPED,"))

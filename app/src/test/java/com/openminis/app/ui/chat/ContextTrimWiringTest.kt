@@ -124,7 +124,8 @@ class ContextTrimWiringTest {
         assertTrue(vm.contains("lastDispatchEstimate = ContextSizeMeter.estimateTokens(history, reasoningEchoed()) + contextFixedTokens"))
         assertTrue(vm.contains("applyFrozenTrim(RequestContextBuilder.compacted(agentHistory, currentCompaction(), COMPACT_KEEP_RECENT_USER_TURNS))"))
         assertTrue("requests carry the same trim", vm.contains("trim = ::applyFrozenTrim,"))
-        assertTrue(vm.contains("dropOrphanedToolParts(input.trim(compacted("))
+        val rcb = ProductionSources.read("ui/chat/RequestContextBuilder.kt")
+        assertTrue(rcb.contains("dropOrphanedToolParts(input.trim(compacted("))
     }
 
     @Test

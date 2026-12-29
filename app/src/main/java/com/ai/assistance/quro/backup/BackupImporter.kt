@@ -45,7 +45,6 @@ class BackupImporter(
     private val context: Context,
     private val db: AppDatabase,
 ) {
-
     data class Options(
         /** null = every category present in the package. */
         val categories: Set<BackupCategory>? = null,
@@ -225,7 +224,7 @@ class BackupImporter(
                 onProgress?.invoke(
                     context.getString(
                         com.ai.assistance.quro.R.string.backup_restoring_category,
-                        context.getString(com.ai.assistance.quro.ui.settings.backup.categoryNameRes(category)),
+                        context.getString(categoryNameRes(category)),
                     ),
                 )
                 // The manifest's own count for this category — what the button
@@ -1093,6 +1092,10 @@ class BackupImporter(
 
     companion object {
         private const val TAG = "Restore"
+
+        fun open(context: Context): BackupImporter =
+            BackupImporter(context, AppDatabase.getInstance(context.applicationContext))
+
 
         /**
          * The SHORT line for a category that accounted for materially less than

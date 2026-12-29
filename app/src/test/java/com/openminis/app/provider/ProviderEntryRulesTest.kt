@@ -144,7 +144,8 @@ class ProviderEntryRulesTest {
         // with its reason, so none can default to "no header" unnoticed.
         val expected = mapOf(
             "ui/chat/ChatViewModel.kt" to "sessionId = activeSessionId",
-            "ui/chat/TitleCandidates.kt" to "sessionId = sessionId",
+            "ui/chat/SessionModelRouter.kt" to "sessionId = host.activeSessionId",
+            "provider/TitleCandidates.kt" to "sessionId = sessionId",
             "sandbox/offload/ModelUseOffloadHandler.kt" to "sessionId = callerSid",
             "tools/VisionGroupResolver.kt" to "sessionId = sessionId",
             "ui/sessions/SessionListViewModel.kt" to "sessionId = ProviderFactory.oneOffSessionId()",
@@ -157,14 +158,14 @@ class ProviderEntryRulesTest {
             assertTrue("$file still calls the factory", calls.isNotEmpty())
             for (c in calls) assertTrue("$file: every create passes `$arg`", c.contains(arg))
         }
-        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        assertTrue("vision gets the chat's id", vm.contains("customPrompt = customPrompt,\n            sessionId = activeSessionId,"))
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
+        assertTrue("vision gets the chat's id", toolExec.contains("customPrompt = customPrompt,\n            sessionId = host.activeSessionId,"))
     }
 
     @Test
     fun `side entries take their credential from requestCredential (refreshed OAuth)`() {
         for (file in listOf(
-            "ui/chat/TitleCandidates.kt", "ui/sessions/SessionListViewModel.kt", "tools/VisionGroupResolver.kt",
+            "provider/TitleCandidates.kt", "ui/sessions/SessionListViewModel.kt", "tools/VisionGroupResolver.kt",
             "speech/correction/CorrectionStrategy.kt", "sandbox/offload/ModelUseOffloadHandler.kt", "ui/components/QuickTestSheet.kt",
         )) {
             assertTrue(file, ProductionSources.read(file).contains("requestCredential(instance)"))

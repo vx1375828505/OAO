@@ -35,20 +35,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.quro.MinisApp
 import com.ai.assistance.quro.R
-import com.ai.assistance.quro.agent.runtime.AgentEventEntity
+import com.ai.assistance.quro.agent.runtime.CollabFeed
 import com.ai.assistance.quro.agent.runtime.CollabInbox
 import com.ai.assistance.quro.agent.runtime.CollabLog
 import com.ai.assistance.quro.agent.runtime.CollabToolEdit
 import com.ai.assistance.quro.agent.runtime.TaskBoard
-import com.ai.assistance.quro.data.db.AppDatabase
 import com.ai.assistance.quro.ui.settings.SettingsScaffold
 import java.text.DateFormat
 import java.util.Date
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 /**
  * [T-collab-feed] 协作动态里点开一张卡：这件活的概况 + 总管和子代理之间的原话往来 + 用户留言。
@@ -85,28 +82,16 @@ fun NovelCollabDetailScreen(
         isLoading = true
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                val dao = AppDatabase.getInstance(context.applicationContext).agentRuntimeDao()
-                val task = dao.task(taskId) ?: return@runCatching null
-                // [T-resume-keeps-tools] 同一次派活的各行（续跑过会有几行），按派活那次工具调用认；
-                // 事件只取这几行的，别把同一段对话里别的活的记录混进来。
-                val key = TaskBoard.delegationKey(task)
-                val rows = (
-                    task.parentSessionId?.let { dao.tasksOfParent(it, 200) }.orEmpty()
-                        .filter { TaskBoard.delegationKey(it) == key } + task
-                    ).distinctBy { it.id }
-                val events = dao.eventsOfTypes(TaskBoard.CARD_EVENT_TYPES, rows.map { it.id })
-                val c = TaskBoard.latestPerTask(TaskBoard.cards(rows, events)).firstOrNull()
                 val repo = (context.applicationContext as? MinisApp)?.chatRepositoryOrNull
-                val msgs = task.runSessionId?.let { sid ->
-                    repo?.loadMessages(sid)?.map { CollabLog.Msg(it.role, it.partsJson, it.createdAt) }
-                }.orEmpty()
-                c to CollabLog.exchange(msgs, events)
+                CollabFeed.loadDetail(context, taskId) { sid ->
+                    repo?.loadMessages(sid)?.map { CollabLog.Msg(it.role, it.partsJson, it.createdAt) }.orEmpty()
+                }
             }
         }
         canEditTools = CollabToolEdit.canEdit(taskId)
-        result.onSuccess { pair ->
-            card = pair?.first
-            lines = pair?.second.orEmpty()
+        result.onSuccess { snapshot ->
+            card = snapshot.card
+            lines = snapshot.lines
             loadError = null
         }.onFailure { loadError = it.message ?: it.toString() }
         isLoading = false
@@ -119,16 +104,7 @@ fun NovelCollabDetailScreen(
         sending = true
         val r = withContext(Dispatchers.IO) {
             runCatching {
-                AppDatabase.getInstance(context.applicationContext).agentRuntimeDao().insertEvent(
-                    AgentEventEntity(
-                        id = UUID.randomUUID().toString(),
-                        taskId = c.taskId,
-                        correlationId = c.correlationId,
-                        type = TaskBoard.EVENT_USER_NOTE,
-                        payloadJson = JSONObject().put("text", text).toString(),
-                        createdAt = System.currentTimeMillis(),
-                    ),
-                )
+                CollabFeed.insertUserNote(context, c, text)
             }
         }
         sending = false

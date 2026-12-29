@@ -904,7 +904,7 @@ class SessionListViewModel(
         viewModelScope.launch {
             val session = chatRepository.getSession(id) ?: return@launch
             val newPinnedAt = if (session.pinnedAt != null) null else System.currentTimeMillis()
-            chatRepository.dao.updatePinnedAt(id, newPinnedAt)
+            chatRepository.updatePinnedAt(id, newPinnedAt)
         }
     }
 

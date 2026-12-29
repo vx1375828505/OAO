@@ -101,16 +101,19 @@ class ToolDurationPersistTest {
         // ChatPartsJson.toolResultPartsJson (same file); the template is checked there.
         // [T-ctx-builder] ...through ToolResultWrap.persist (same file), which the agent loop's
         // persistToolResultMessage delegates to with the repository as writer.
+        val trw = ProductionSources.read("ui/chat/ToolResultWrap.kt")
+        val cpj = ProductionSources.read("ui/chat/ChatPartsJson.kt")
         assertTrue(vm.substringAfter("private suspend fun persistToolResultMessage(").substringBefore("\n    private ")
             .contains("ToolResultWrap.persist(parts, durationsMs, { realSessionId.ifEmpty { sessionId } })"))
-        assertTrue(vm.substringAfter("internal object ToolResultWrap {").substringBefore("\n}\n")
+        assertTrue(trw.substringAfter("internal object ToolResultWrap {").substringBefore("\n}\n")
             .contains("val partsJson = ChatPartsJson.toolResultPartsJson(results, durationsMs)"))
-        val persist = vm.substringAfter("    fun toolResultPartsJson(").substringBefore("\n    }\n")
+        val persist = cpj.substringAfter("    fun toolResultPartsJson(").substringBefore("\n    }\n")
         assertTrue(
             "same template as persistedPart() above",
             persist.contains(""""success":${'$'}{!result.isError},"snapshot":{"type":"text","text":${'$'}snapshotText${'$'}{ToolDurationWire.snapshotField(durationsMs[result.id])}}}}"""),
         )
-        val load = vm.substringAfter("private fun List<MessageEntity>.toChatMessages()").substringBefore("\n    }\n\n")
+        val mapper = ProductionSources.read("ui/chat/ChatMessageEntityMapper.kt")
+        val load = mapper.substringAfter("fun toChatMessages(")
         assertTrue(load.contains("durationMs = ToolDurationWire.restoreMs(value),"))
         assertTrue(load.contains("durationMs = result?.durationMs ?: 0L,"))
     }

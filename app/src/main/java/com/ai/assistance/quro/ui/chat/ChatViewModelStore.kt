@@ -17,6 +17,10 @@ object ChatViewModelStore {
 
     private const val TAG = "ChatVMStore"
 
+    init {
+        com.ai.assistance.quro.data.session.SessionRuntime.bind(ChatSessionRuntime)
+    }
+
     /**
      * One ViewModelStore per canonical sessionId. Each store contains at most
      * one ChatViewModel (the one created by our factory). When we want to drop
@@ -829,4 +833,13 @@ object ChatViewModelStore {
         )
         return t
     }
+}
+
+/** [T-layer-decouple] Binds the chat ViewModel cache to [com.ai.assistance.quro.data.session.SessionRuntime]. */
+internal object ChatSessionRuntime : com.ai.assistance.quro.data.session.SessionRuntimePort {
+    override fun release(sessionId: String) = ChatViewModelStore.release(sessionId)
+    override val activeSessionId: String?
+        get() = ChatViewModelStore.activeSessionId
+    override fun liveBrowserTabPool(sessionId: String) =
+        ChatViewModelStore.existing(sessionId)?.browserTabPool
 }

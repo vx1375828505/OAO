@@ -6,7 +6,7 @@ import android.util.Log
 import com.ai.assistance.quro.MinisApp
 import com.ai.assistance.quro.browser.BrowserTabPool
 import com.ai.assistance.quro.sandbox.ExecutionCoordinator
-import com.ai.assistance.quro.ui.chat.ChatViewModelStore
+import com.ai.assistance.quro.data.session.SessionRuntime
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.runBlocking
 
@@ -76,7 +76,7 @@ internal object BrowserCliPools {
         return choose(
             callerSid = callerSid,
             mountedSid = mounted,
-            liveVm = { sid -> ChatViewModelStore.existing(sid)?.browserTabPool },
+            liveVm = { sid -> SessionRuntime.liveBrowserTabPool(sid) },
             fallback = { sid -> fallbackPools[sid] },
             sessionExists = { sid ->
                 // chatRepositoryOrNull: the lateinit repository throws when

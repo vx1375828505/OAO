@@ -53,8 +53,9 @@ class RoomModelChoiceTest {
         assertTrue(sheet.contains("ModelChoiceDialog("))
         assertTrue(sheet.contains("RoomRuntime.setMemberModel(context, room.id, m.id, entryId)"))
         val runtime = ProductionSources.read("core/novel/room/RoomRuntime.kt")
-        assertTrue(runtime.contains("runCatching { syncModel(app as MinisApp, sessionId) }"))
+        val adapter = ProductionSources.read("AppNovelHostPort.kt")
+        assertTrue(runtime.contains("runCatching { syncModel(sessionId) }"))
         // 群聊里换模型不能改掉「上次用的模型」（新对话的默认）。
-        assertTrue(runtime.contains("repo.lastUsedEntryId = prev"))
+        assertTrue(adapter.contains("repo.lastUsedEntryId = prev"))
     }
 }
