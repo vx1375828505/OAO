@@ -78,7 +78,7 @@
   - 静态强制 `ui/` 不得出现 `ChatDao`、`AppDatabase`、`CollabFeed.dao(` 与 `.dao`；`core/novel/` 不得出现 `MinisApp`、`debug`、`ui`、`androidx.compose`、`ChatDao`、`AppDatabase`、`.dao`。
 ## 6. 第五轮最终针对性收口（聊天状态 / 工具执行 / 模型路由 / 会话生命周期）
 
-依据 2026-12-29 群安排，在 PR #74 `c973653` 基础上对 `ChatViewModel.kt`（19,309 行 → 17,049 行）剩余横切耦合完成面向稳定接口与独立模块的针对性抽离，不改产品行为、权限、数据格式、包名与签名：
+依据 2026-12-29 群安排，在 PR #74 `c973653` 基础上对 `ChatViewModel.kt`（19,309 行 → 17,050 行）剩余横切耦合完成面向稳定接口与独立模块的针对性抽离，不改产品行为、权限、数据格式、包名与签名：
 
 ### 6.1 抽离模块与宿主接口（`ui/chat/`）
 1. **工具分发与执行：`ChatToolHost` + `ChatToolExecutor.kt`（728 行）**
@@ -97,4 +97,4 @@
 ### 6.2 兼容性与单测护栏
 - **构造顺序与 Unsafe/反射兼容**：`toolExecutor`、`modelRouter`、`titleRunner` 在 `ChatViewModel.kt` 中均以 `by lazy` 声明在 `init {}` 之前，符合 `ViewModelInitOrderTest`；`visionPlaceholderFor` 与 `persistBrowserArtifact`/`linuxPathToMinisURL` 保留兼容委托供 `ImageRealInvarianceTest` 与 `CtxInvarianceTest` 的 `Unsafe`/反射调用命中。
 - **源码守卫同步迁移（不降强度）**：同步将 `ShellStopBeforeStartTest`、`StopLateWriteTest`、`ShellParityFixesTest`、`Review0923A11yHelperSessionTest`、`ImageRealFactsTest`、`ToolDurationPersistTest`、`UsageCapsuleLiveStampTest`、`FallbackRespectsUserSwitchTest`、`SwitchModelGhostRetryTest`、`FallbackTriggerClassificationTest`、`GroupResolveCredentialFilterTest`、`TitleCandidatesTest`、`AutoGroupFolderTitlesTest`、`ChatTitleFollowsStoreTest`、`GlobalShellThrottleTest`、`SkillScanParityTest`、`UserAskCenterTest`、`UserAskDeferredDeliveryTest`、`UserAskRecoveryTest`、`UserAskReviewFixesTest`、`OpenCodeSessionHeaderTest`、`ProviderEntryRulesTest`、`ErrorPersistCurrentTurnTest` 对迁移片段的断言改指向对应新文件，维持全部原有契约与数量断言。
-- **新增解耦行为单测**：新增 `app/src/test/java/com/openminis/app/ui/chat/ChatPortsDecouplingTest.kt`（588 行），以假宿主端口 + Room 内存库验证实体折叠与耗时还原、压缩标记 v1→v2 自愈、标题 JSON/半截正则/纯文本降级解析、记忆工具门禁与记录、`SessionModelRouter` 不可用成员跳过与用户中途切模型不覆盖绑定等真实逻辑。
+- **新增解耦行为单测**：新增 `app/src/test/java/com/openminis/app/ui/chat/ChatPortsDecouplingTest.kt`（596 行），以假宿主端口 + Room 内存库验证实体折叠与耗时还原、压缩标记 v1→v2 自愈、标题 JSON/半截正则/纯文本降级解析、记忆工具门禁与记录、`SessionModelRouter` 不可用成员跳过与用户中途切模型不覆盖绑定等真实逻辑。

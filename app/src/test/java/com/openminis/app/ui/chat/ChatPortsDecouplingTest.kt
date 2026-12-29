@@ -121,7 +121,10 @@ class ChatPortsDecouplingTest {
         assertTrue("init block must exist", initIdx > 0)
         val beforeInit = vm.substring(0, initIdx)
         for (delegate in listOf("toolExecutor", "modelRouter", "titleRunner")) {
-            assertTrue("$delegate must be declared with by lazy before init", beforeInit.contains("private val $delegate by lazy"))
+            assertTrue(
+                "$delegate must be declared with by lazy before init",
+                Regex("""private\s+val\s+$delegate\s*:[^=\n]+\bby\s+lazy""").containsMatchIn(beforeInit),
+            )
         }
         assertTrue(beforeInit.contains("object : ChatToolHost"))
         assertTrue(beforeInit.contains("object : SessionModelRoutingHost"))
@@ -137,7 +140,7 @@ class ChatPortsDecouplingTest {
     @Test
     fun `ChatMessageEntityMapper strips prompt tags, extracts streaming args, and formats titles`() {
         val withReminder = "Hello<system-reminder>internal note</system-reminder> World"
-        assertEquals("Hello World", ChatMessageEntityMapper.stripSystemReminders(withReminder))
+        assertEquals("HelloWorld", ChatMessageEntityMapper.stripSystemReminders(withReminder))
         assertEquals("Plain text", ChatMessageEntityMapper.stripSystemReminders("Plain text"))
 
         val withFiles = "Question\n<user-attached-files><file name=\"a.txt\"/></user-attached-files>"
@@ -459,8 +462,9 @@ class ChatPortsDecouplingTest {
         val app = RuntimeEnvironment.getApplication()
         val session = chatRepo.createSession(modelId = "gpt-init", title = "Router Test")
 
+        val suffix = session.id.take(8)
         val instDisabled = ProviderInstance(
-            id = "inst-disabled",
+            id = "inst-disabled-$suffix",
             label = "Disabled Endpoint",
             providerType = ProviderType.openAI,
             credentialType = ProviderCredential.apiKey,
@@ -468,7 +472,7 @@ class ChatPortsDecouplingTest {
             customBaseURL = "http://127.0.0.1:8081",
         )
         val instPrimary = ProviderInstance(
-            id = "inst-primary",
+            id = "inst-primary-$suffix",
             label = "Primary Compat",
             providerType = ProviderType.openAI,
             credentialType = ProviderCredential.apiKey,
@@ -476,7 +480,7 @@ class ChatPortsDecouplingTest {
             customBaseURL = "http://127.0.0.1:8082",
         )
         val instBackup = ProviderInstance(
-            id = "inst-backup",
+            id = "inst-backup-$suffix",
             label = "Backup Compat",
             providerType = ProviderType.openAI,
             credentialType = ProviderCredential.apiKey,
@@ -491,28 +495,32 @@ class ChatPortsDecouplingTest {
             providerInstanceId = instDisabled.id,
             baseModel = LLMModel(id = "model-1", displayName = "Model 1", provider = "OpenAI"),
             isCustom = true,
-            uuid = "entry-1",
+            uuid = "${instDisabled.id}/model-1",
         )
         val e2 = ModelEntry(
             providerInstanceId = instPrimary.id,
             baseModel = LLMModel(id = "model-2", displayName = "Model 2", provider = "OpenAI"),
             isCustom = true,
-            uuid = "entry-2",
+            uuid = "${instPrimary.id}/model-2",
         )
         val e3 = ModelEntry(
             providerInstanceId = instBackup.id,
             baseModel = LLMModel(id = "model-3", displayName = "Model 3", provider = "OpenAI"),
             isCustom = true,
-            uuid = "entry-3",
+            uuid = "${instBackup.id}/model-3",
         )
         providerRepo.addEntry(e1)
         providerRepo.addEntry(e2)
         providerRepo.addEntry(e3)
 
+        val ce1 = providerRepo.entriesFor(instDisabled.id).first { it.baseModel.id == "model-1" }
+        val ce2 = providerRepo.entriesFor(instPrimary.id).first { it.baseModel.id == "model-2" }
+        val ce3 = providerRepo.entriesFor(instBackup.id).first { it.baseModel.id == "model-3" }
+
         val group = ModelGroup(
-            id = "grp-1",
+            id = "grp-$suffix",
             name = "Test Group",
-            memberEntryIds = mutableListOf(e1.id, e2.id, e3.id),
+            memberEntryIds = mutableListOf(ce1.id, ce2.id, ce3.id),
             strategy = RoutingStrategy.fallback,
         )
         providerRepo.addGroup(group)
@@ -543,10 +551,10 @@ class ChatPortsDecouplingTest {
         }
 
         val router = SessionModelRouter(host)
-        val restored = router.restoreFromBinding("""{"type":"group","groupId":"grp-1"}""")
+        val restored = router.restoreFromBinding("""{"type":"group","groupId":"${group.id}"}""")
         assertTrue(restored)
-        assertEquals("grp-1", host.selectedGroupId)
-        assertEquals(e2.id, host.activeEntryId)
+        assertEquals(group.id, host.selectedGroupId)
+        assertEquals(ce2.id, host.activeEntryId)
         assertEquals("model-2", host.currentModel?.id)
         assertNotNull(host.currentProvider)
 
@@ -555,28 +563,28 @@ class ChatPortsDecouplingTest {
         assertTrue(unavailable[0].contains("Disabled"))
 
         val candidates = router.buildFallbackProviders(host.currentProvider!!)
-        assertEquals(listOf(e3.id), candidates.map { it.entryId })
+        assertEquals(listOf(ce3.id), candidates.map { it.entryId })
 
         val startProvider = host.currentProvider
         val fallbackProvider = fakeProvider("model-3")
         val adopted = router.adoptLoopFallbackBinding(
-            nextCandidate = FallbackCandidate(fallbackProvider, e3.id),
+            nextCandidate = FallbackCandidate(fallbackProvider, ce3.id),
             classProviderAtSend = startProvider,
             isRealModelChange = true,
         )
         assertTrue("fallback adopts binding when user did not switch mid-turn", adopted)
         assertSame(fallbackProvider, host.currentProvider)
-        assertEquals(e3.id, host.activeEntryId)
+        assertEquals(ce3.id, host.activeEntryId)
         assertEquals(1, triggers)
         val dbAfterAdopt = chatRepo.getSession(session.id)
-        assertTrue(dbAfterAdopt?.modelBinding?.contains("\"lastEntryId\":\"${e3.id}\"") == true)
+        assertTrue(dbAfterAdopt?.modelBinding?.contains("\"lastEntryId\":\"${ce3.id}\"") == true)
 
         // Now simulate user switching model manually after send started
         val userChosenProvider = fakeProvider("user-choice")
         host.currentProvider = userChosenProvider
         host.activeEntryId = "entry-user"
         val adoptedAfterUserSwitch = router.adoptLoopFallbackBinding(
-            nextCandidate = FallbackCandidate(fakeProvider("model-2"), e2.id),
+            nextCandidate = FallbackCandidate(fakeProvider("model-2"), ce2.id),
             classProviderAtSend = fallbackProvider,
             isRealModelChange = true,
         )

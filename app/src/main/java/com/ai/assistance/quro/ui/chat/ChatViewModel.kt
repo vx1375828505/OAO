@@ -15065,8 +15065,9 @@ class ChatViewModel(
      * provider emitting a bare "does not support vision input" dead end.
      */
     private fun visionPlaceholderFor(path: String?): String? =
-        ChatToolExecutor.visionPlaceholderFor(
-            currentModelHasNativeVision = currentModelHasNativeVision,
+        if (currentModelHasNativeVision) null
+        else ChatToolExecutor.visionPlaceholderFor(
+            currentModelHasNativeVision = false,
             providerRepository = providerRepository,
             context = context,
             path = path,
