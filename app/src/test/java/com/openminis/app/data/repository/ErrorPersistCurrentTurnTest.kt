@@ -232,7 +232,8 @@ class ErrorPersistCurrentTurnTest {
 
     @Test
     fun `the load path shows an error-only carrier and hides a cleared one`() {
-        assertTrue(vm.contains(
+        val mapper = ProductionSources.read("ui/chat/ChatMessageEntityMapper.kt")
+        assertTrue(mapper.contains(
             "if (entity.role == \"assistant\" && text.isBlank() && blocks.isEmpty() &&\n" +
                 "                entity.errorInfo.isNullOrBlank()\n" +
                 "            ) return@mapNotNull null"))

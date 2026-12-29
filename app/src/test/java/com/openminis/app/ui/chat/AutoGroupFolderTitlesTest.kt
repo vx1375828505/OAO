@@ -143,8 +143,8 @@ class AutoGroupFolderTitlesTest {
 
     @Test
     fun `production wiring`() {
-        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        val gen = vm.substringAfter("val autoGroupOn = com.ai.assistance.quro.ui.settings").substringBefore("Conversation:\\n")
+        val lifecycle = ProductionSources.read("ui/chat/ChatSessionLifecycle.kt")
+        val gen = lifecycle.substringAfter("val autoGroupOn = com.ai.assistance.quro.ui.settings").substringBefore("Conversation:\\n")
         // One query, and only when there is a group to offer (none when the toggle is off).
         assertEquals(1, gen.split("chatRepository.recentSessionTitlesByFolder()").size - 1)
         assertTrue(gen.indexOf("if (!autoGroupOn) emptyList() else {") < gen.indexOf("recentSessionTitlesByFolder()"))

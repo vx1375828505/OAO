@@ -235,8 +235,9 @@ class UserAskRecoveryTest {
 
     @Test fun `the view model persists before showing, delivers once, restores before reading`() {
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        assertTrue(vm.contains("beforeShow = { ask ->"))
-        assertTrue(vm.contains("UserAskRecoveryCoordinator.saveNew("))
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
+        assertTrue(toolExec.contains("beforeShow = { ask ->"))
+        assertTrue(toolExec.contains("UserAskRecoveryCoordinator.saveNew("))
         assertTrue(vm.contains("userAskBatchSnapshot = livePartsJson to toolCalls.map { it.first }"))
         val afterPersist = vm.substringAfter("val toolResultDbId = persistToolResultMessage(resultParts, ").take(400)
         assertTrue(afterPersist.contains("UserAskCenter.markDelivered("))
@@ -246,6 +247,6 @@ class UserAskRecoveryTest {
         assertTrue(load.contains("if (resumeAfterUserAskRecovery && _canResume.value && !_isStreaming.value)"))
         val send = vm.substringAfter("    private fun sendMessage(").substringBefore("val persistedUser = chatRepository.appendMessage(")
         assertTrue("supersede lands before the user row", send.contains("UserAskRecoveryCoordinator.supersedeRecovered(activeSessionId)"))
-        assertTrue("title through the overlay helper", vm.contains("sessionTitle = overlaySessionTitle(),"))
+        assertTrue("title through the overlay helper", vm.contains("sessionTitle = overlaySessionTitle(),") && toolExec.contains("sessionTitle = host.overlaySessionTitle(),"))
     }
 }

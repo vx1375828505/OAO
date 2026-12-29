@@ -155,8 +155,9 @@ class SkillScanParityTest {
     }
 
     @Test fun `shell and file_write queue a background rescan`() {
-        assertTrue(chatVm.contains("skillRepository?.requestReload(\"shell_execute\")"))
-        assertTrue(chatVm.contains("skillRepository?.requestReload(\"file_write\", force = true)"))
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
+        assertTrue(toolExec.contains("host.skillRepository?.requestReload(\"shell_execute\")"))
+        assertTrue(toolExec.contains("host.skillRepository?.requestReload(\"file_write\", force = true)"))
     }
 
     @Test fun `restore and returning to the app queue a rescan`() {

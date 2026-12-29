@@ -187,6 +187,7 @@ class FallbackTriggerClassificationTest {
     // ══════════════════════════════════════════════════════════════════════
 
     private val vmSrc by lazy { File("src/main/java/com/ai/assistance/quro/ui/chat/ChatViewModel.kt").readText() }
+    private val routerSrc by lazy { File("src/main/java/com/ai/assistance/quro/ui/chat/SessionModelRouter.kt").readText() }
 
     // ── Port of the recentlyFailedEntryIds marks ────────────────────────
     //
@@ -252,9 +253,9 @@ class FallbackTriggerClassificationTest {
 
     @Test
     fun `production still keys group resolution on recentlyFailedEntryIds`() {
-        assertTrue(vmSrc.contains("available.firstOrNull { it.id !in recentlyFailedEntryIds }"))
-        assertTrue(vmSrc.contains("?: available.first()"))
-        assertTrue(vmSrc.contains("recentlyFailedEntryIds.remove(candidate.entryId)"))
+        assertTrue(routerSrc.contains("available.firstOrNull { !host.isEntryRecentlyFailed(it.id) }"))
+        assertTrue(routerSrc.contains("?: available.first()"))
+        assertTrue(routerSrc.contains("host.clearEntryRecentlyFailed(candidate.entryId)"))
         assertTrue(vmSrc.contains("if (!entryId.isNullOrEmpty()) recentlyFailedEntryIds.add(entryId)"))
     }
 
@@ -442,12 +443,12 @@ class FallbackTriggerClassificationTest {
 
     @Test
     fun `production fallback walk still filters disabled and uncredentialed instances`() {
-        val walk = vmSrc.substringAfter("private fun buildFallbackProviders(").substringBefore("private fun unavailableGroupMembers(")
+        val walk = routerSrc.substringAfter("fun buildFallbackProviders(").substringBefore("fun providerIdentity(")
         assertTrue(walk.contains("if (!instance.isEnabled) continue"))
-        assertTrue(walk.contains("if (!providerRepository.hasAnyCredential(instance)) continue"))
-        val single = vmSrc.substringAfter("private fun resolveNextFallbackProvider(").substringBefore("return null\n    }")
+        assertTrue(walk.contains("if (!host.providerRepository.hasAnyCredential(instance)) continue"))
+        val single = routerSrc.substringAfter("fun resolveNextFallbackProvider(").substringBefore("return null\n    }")
         assertTrue("the single-step chain had the same bug once; keep it filtered", single.contains("if (!instance.isEnabled) continue"))
-        val unavailable = vmSrc.substringAfter("private fun unavailableGroupMembers(").substringBefore("private fun directEntryFallbackCandidates(")
+        val unavailable = routerSrc.substringAfter("fun unavailableGroupMembers(").substringBefore("fun directEntryFallbackCandidates(")
         assertTrue(unavailable.contains("!instance.isEnabled -> \"Disabled\""))
     }
 }

@@ -112,7 +112,8 @@ class ToolDurationPersistTest {
             "same template as persistedPart() above",
             persist.contains(""""success":${'$'}{!result.isError},"snapshot":{"type":"text","text":${'$'}snapshotText${'$'}{ToolDurationWire.snapshotField(durationsMs[result.id])}}}}"""),
         )
-        val load = vm.substringAfter("private fun List<MessageEntity>.toChatMessages()").substringBefore("\n    }\n\n")
+        val mapper = ProductionSources.read("ui/chat/ChatMessageEntityMapper.kt")
+        val load = mapper.substringAfter("fun toChatMessages(")
         assertTrue(load.contains("durationMs = ToolDurationWire.restoreMs(value),"))
         assertTrue(load.contains("durationMs = result?.durationMs ?: 0L,"))
     }

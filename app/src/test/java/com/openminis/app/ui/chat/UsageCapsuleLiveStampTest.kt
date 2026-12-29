@@ -108,8 +108,11 @@ class UsageCapsuleLiveStampTest {
         assertTrue(body.contains("tokenUsage = stampedUsage ?: m.tokenUsage"))
         assertTrue("must not overwrite with a possibly-null value",
             !body.contains("m.copy(tokenUsage = stampedUsage,"))
+        val mapper = File("src/main/java/com/ai/assistance/quro/ui/chat/ChatMessageEntityMapper.kt")
+            .also { assertTrue("missing ChatMessageEntityMapper source", it.exists()) }
+            .readText()
         assertTrue("the reload merge applies the same rule",
-            vmSrc.contains("tokenUsage = msg.tokenUsage ?: prev.tokenUsage,"))
+            mapper.contains("tokenUsage = msg.tokenUsage ?: prev.tokenUsage,"))
     }
 
     @Test
@@ -130,7 +133,8 @@ class UsageCapsuleLiveStampTest {
         // If the load path ever changes how it derives these, the live path
         // must change with it — otherwise a reloaded bubble and a live one
         // would show different numbers for the same turn.
-        val load = vmSrc.substringAfter("toChatMessages(): List<ChatMessage>")
+        val mapper = File("src/main/java/com/ai/assistance/quro/ui/chat/ChatMessageEntityMapper.kt").readText()
+        val load = mapper.substringAfter("fun toChatMessages(")
         assertTrue(load.contains("ChatTokenUsage.parse(entity.tokenUsage)"))
         assertTrue(load.contains("completedAt = if (entity.role == \"assistant\") entity.createdAt else null"))
     }

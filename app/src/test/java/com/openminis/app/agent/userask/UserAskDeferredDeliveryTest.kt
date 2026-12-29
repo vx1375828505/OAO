@@ -288,10 +288,11 @@ class UserAskDeferredDeliveryTest {
         assertTrue(vm.contains("userAskDeferredThisRun = d.deferred"))
         assertTrue(vm.contains("decideUserAskExposureForRun(interactive = !headless, userAskAnswer = userAskAnswer)"))
         // The call: a deferred run returns at once.
-        val exec = vm.substringAfter("com.ai.assistance.quro.agent.userask.UserAskPromptText.TOOL_NAME -> if (!userAskExposedThisRun) {")
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
+        val exec = toolExec.substringAfter("UserAskPromptText.TOOL_NAME -> if (!host.userAskExposedThisRun) {")
             .substringBefore("else -> ToolExecutionResult(\"Unknown tool: \$name\", false)")
-        assertTrue(exec.indexOf("} else if (userAskDeferredThisRun) {") in 0 until exec.indexOf("UserAskToolRunner.execute("))
-        assertTrue(exec.contains("userAskAskedThisRun = true"))
+        assertTrue(exec.indexOf("} else if (host.userAskDeferredThisRun) {") in 0 until exec.indexOf("UserAskToolRunner.execute("))
+        assertTrue(exec.contains("host.markUserAskAsked()"))
         // A silent end after a deferred card is not an empty turn.
         assertTrue(vm.contains("val deferredAskShown = userAskDeferredThisRun && userAskAskedThisRun"))
         assertTrue(vm.contains("hasText = turnHasText || deferredAskShown,"))

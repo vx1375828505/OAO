@@ -33,11 +33,12 @@ class Review0923A11yHelperSessionTest {
     private val coord by lazy { src("src/main/java/com/ai/assistance/quro/sandbox/ExecutionCoordinator.kt") }
     private val a11y by lazy { src("src/main/java/com/ai/assistance/quro/sandbox/offload/AccessibilityOffloadHandler.kt") }
     private val vm by lazy { src("src/main/java/com/ai/assistance/quro/ui/chat/ChatViewModel.kt") }
+    private val toolExec by lazy { src("src/main/java/com/ai/assistance/quro/ui/chat/ChatToolExecutor.kt") }
 
     @Test
     fun `premise - helpers read images and mount dirs by the parent's id`() {
         assertTrue(vm.contains("helperConfig?.parentSessionId ?: activeSessionId"))
-        assertTrue(vm.contains("ReadImageTool.execute(argsJson, fsSessionId, context)"))
+        assertTrue(toolExec.contains("ReadImageTool.execute(argsJson, host.fsSessionId, host.context)"))
         assertTrue(coord.contains("buildSessionBindMounts(fsSessionId ?: sessionId)"))
     }
 

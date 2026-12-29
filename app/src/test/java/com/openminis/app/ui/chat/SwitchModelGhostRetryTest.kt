@@ -193,7 +193,7 @@ class SwitchModelGhostRetryTest {
         // resolved to nothing (unknown id, missing instance, no credential)
         // killed the running turn and left the OLD model bound — a dead turn
         // on a model the user never left. A no-op pick must be a no-op.
-        val body = vmSrc.substringAfter("fun selectEntry(").substringBefore("currentModel = entry.model")
+        val body = vmSrc.substringAfter("fun selectEntry(").substringBefore("modelRouter.commitEntryPick(")
         val cancelAt = body.indexOf("cancelWorkBoundToPreviousModel(")
         val lastReturn = body.lastIndexOf("return")
         assertTrue("selectEntry must call the guard", cancelAt >= 0)

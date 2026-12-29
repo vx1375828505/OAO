@@ -82,10 +82,10 @@ class UserAskReviewFixesTest {
             val ios = IosSources.declaring("toolOutput = \"${UserAskPromptText.NOT_AVAILABLE}\"")
             assertTrue("iOS refuses inside the user_ask case", ios.contains("guard userAskExposed else {"))
         }
-        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        assertTrue(vm.contains("com.ai.assistance.quro.agent.userask.UserAskPromptText.TOOL_NAME -> if (!userAskExposedThisRun) {"))
-        val guard = vm.substringAfter("UserAskPromptText.TOOL_NAME -> if (!userAskExposedThisRun) {").take(2000)
-        assertTrue(guard.contains("ToolExecutionResult(com.ai.assistance.quro.agent.userask.UserAskPromptText.NOT_AVAILABLE, false, toolTitle = \"\")"))
-        assertTrue(guard.indexOf("} else") < guard.indexOf("UserAskToolRunner.execute("))
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
+        assertTrue(toolExec.contains("UserAskPromptText.TOOL_NAME -> if (!host.userAskExposedThisRun) {"))
+        val guard = toolExec.substringAfter("UserAskPromptText.TOOL_NAME -> if (!host.userAskExposedThisRun) {").take(2000)
+        assertTrue(guard.contains("ToolExecutionResult(UserAskPromptText.NOT_AVAILABLE, false, toolTitle = \"\")"))
+        assertTrue(guard.indexOf("} else {") in 0 until guard.indexOf("UserAskToolRunner.execute("))
     }
 }

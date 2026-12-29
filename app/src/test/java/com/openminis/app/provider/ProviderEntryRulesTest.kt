@@ -144,6 +144,7 @@ class ProviderEntryRulesTest {
         // with its reason, so none can default to "no header" unnoticed.
         val expected = mapOf(
             "ui/chat/ChatViewModel.kt" to "sessionId = activeSessionId",
+            "ui/chat/SessionModelRouter.kt" to "sessionId = host.activeSessionId",
             "provider/TitleCandidates.kt" to "sessionId = sessionId",
             "sandbox/offload/ModelUseOffloadHandler.kt" to "sessionId = callerSid",
             "tools/VisionGroupResolver.kt" to "sessionId = sessionId",
@@ -157,8 +158,8 @@ class ProviderEntryRulesTest {
             assertTrue("$file still calls the factory", calls.isNotEmpty())
             for (c in calls) assertTrue("$file: every create passes `$arg`", c.contains(arg))
         }
-        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
-        assertTrue("vision gets the chat's id", vm.contains("customPrompt = customPrompt,\n            sessionId = activeSessionId,"))
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
+        assertTrue("vision gets the chat's id", toolExec.contains("customPrompt = customPrompt,\n            sessionId = host.activeSessionId,"))
     }
 
     @Test

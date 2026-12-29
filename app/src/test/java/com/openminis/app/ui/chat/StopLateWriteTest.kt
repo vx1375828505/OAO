@@ -150,17 +150,18 @@ class StopLateWriteTest {
     // ── Source guards ────────────────────────────────────────────────────
 
     private val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
+    private val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
 
     @Test fun `the shell lineCallback checks the turn token before touching the block`() {
-        val cb = vm.substringAfter("lineCallback = lc@{ rawLine ->").substringBefore("\n            )\n")
-        val check = cb.indexOf("if (turnGen != null && !liveTurn.isLive(turnGen)) {")
+        val cb = toolExec.substringAfter("lineCallback = lc@{ rawLine ->").substringBefore("\n            )\n")
+        val check = cb.indexOf("if (turnGen != null && !host.liveTurn.isLive(turnGen)) {")
         assertTrue(check >= 0)
         assertTrue("before the snapshot is rewritten", check < cb.indexOf("toolBlocks[idx] = toolBlocks[idx].copy(content = trimmed)"))
-        assertTrue(cb.contains("noteStopLateLine(toolId, cleanedLine, \"reader\")"))
+        assertTrue(cb.contains("host.noteStopLateLine(toolId, cleanedLine, \"reader\")"))
         // ...and again on Main, where the write happens.
-        val main = cb.substringAfter("viewModelScope.launch(Dispatchers.Main) {")
-        assertTrue(main.indexOf("liveTurn.isLive(turnGen)") in 0 until main.indexOf("updateAssistantMessage("))
-        assertTrue(vm.contains("val turnGen = liveTurn.liveGeneration()"))
+        val main = cb.substringAfter("host.scope.launch(Dispatchers.Main) {")
+        assertTrue(main.indexOf("host.liveTurn.isLive(turnGen)") in 0 until main.indexOf("host.updateAssistantMessage("))
+        assertTrue(toolExec.contains("val turnGen = host.liveTurn.liveGeneration()"))
     }
 
     @Test fun `only the live bubble writes the overlay`() {

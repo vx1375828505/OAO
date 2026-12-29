@@ -25,6 +25,11 @@ class FallbackRespectsUserSwitchTest {
             .also { assertTrue("missing ChatViewModel.kt", it.exists()) }.readText()
     }
 
+    private val routerSrc by lazy {
+        File("src/main/java/com/ai/assistance/quro/ui/chat/SessionModelRouter.kt")
+            .also { assertTrue("missing SessionModelRouter.kt", it.exists()) }.readText()
+    }
+
     @Test
     fun `fallback may rebind only while the class-level provider is unchanged`() {
         val a = Any()
@@ -40,10 +45,10 @@ class FallbackRespectsUserSwitchTest {
         val loop = vmSrc.substringAfter("private suspend fun runAgentLoop(")
         assertTrue(loop.contains("var classProviderAtSend = this@ChatViewModel.currentProvider"))
         // [T-b13-empty-fallback] The session side moved into
-        // adoptLoopFallbackBinding, shared by the error and empty-turn paths.
-        val fn = vmSrc.substringAfter("private fun adoptLoopFallbackBinding(").substringBefore("\n    }\n")
-        val guard = fn.indexOf("val userSwitchedMidTurn = !fallbackMayRebindSession(currentProvider, classProviderAtSend)")
-        val write = fn.indexOf("            currentProvider = next")
+        // SessionModelRouter.adoptLoopFallbackBinding, shared by the error and empty-turn paths.
+        val fn = routerSrc.substringAfter("fun adoptLoopFallbackBinding(").substringBefore("\n    }\n")
+        val guard = fn.indexOf("val userSwitchedMidTurn = !ChatViewModel.fallbackMayRebindSession(host.currentProvider, classProviderAtSend)")
+        val write = fn.indexOf("            host.currentProvider = next")
         val persist = fn.indexOf("persistBinding(\"\"\"{\"type\":\"entry\",\"entryId\":\"\${newEntry.id}\"}\"\"\")")
         assertTrue("guard not found", guard >= 0)
         assertTrue("class-level write must follow the guard", write > guard)

@@ -206,10 +206,10 @@ class ImageRealFactsTest {
      * the runtime repro with the real function is scenario C19 (ctx.CtxScenarioTest).
      */
     @Test fun `N3 persisted screenshot name is second-resolution`() {
-        val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
+        val toolExec = ProductionSources.read("ui/chat/ChatToolExecutor.kt")
         val artifacts = ProductionSources.read("ui/chat/BrowserArtifacts.kt")
         assertTrue(artifacts.contains("val filename = \"screenshot_\${clockMs() / 1000}.jpg\""))
-        assertTrue(vm.contains("clockMs = System::currentTimeMillis,\n                persist = ::persistBrowserArtifact,"))
+        assertTrue(toolExec.contains("clockMs = System::currentTimeMillis,\n                persist = ::persistBrowserArtifact,"))
         val artifact = artifacts.substringAfter("    fun persist(sessionId: String, filesDir: () -> java.io.File, filename: String, data: ByteArray): String? {").substringBefore("\n    }\n")
         assertTrue(artifact.contains("file.writeBytes(data)")); assertFalse(artifact.contains("exists()"))
     }

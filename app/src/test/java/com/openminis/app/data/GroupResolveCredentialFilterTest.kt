@@ -307,7 +307,7 @@ class GroupResolveCredentialFilterTest {
         // here would reintroduce the report for a signed-out provider, and a raw
         // `memberEntryIds` walk would reintroduce #34 itself.
         val sites = mapOf(
-            "ui/chat/ChatViewModel.kt" to "availableMemberEntries(group)",
+            "ui/chat/SessionModelRouter.kt" to "availableMemberEntries(group)",
             "agent/jobs/ModelTierResolver.kt" to "availableMemberEntries(",
             "speech/correction/CorrectionStrategy.kt" to "availableMemberEntries(",
             "scheduled/ScheduledAgentRunner.kt" to "availableMemberEntries(",

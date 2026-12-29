@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit
 class ShellParityFixesTest {
 
     private val vm by lazy { ProductionSources.read("ui/chat/ChatViewModel.kt") }
+    private val toolExec by lazy { ProductionSources.read("ui/chat/ChatToolExecutor.kt") }
 
     // ── exit code: once, in one format ──────────────────────────────────────
 
@@ -43,8 +44,8 @@ class ShellParityFixesTest {
 
     @Test
     fun `neither layer writes the old second format`() {
-        assertFalse(vm.contains("\" (exit code \${result.exitCode})\""))
-        assertTrue(vm.contains("ShellExitCode.ensureSuffix(output, result.exitCode)"))
+        assertFalse(toolExec.contains("\" (exit code \${result.exitCode})\""))
+        assertTrue(toolExec.contains("ShellExitCode.ensureSuffix(output, result.exitCode)"))
         val coord = ProductionSources.read("sandbox/ExecutionCoordinator.kt")
         assertTrue(coord.contains("ShellExitCode.ensureSuffix(truncated, exitCode)"))
         assertFalse(coord.contains("\\n(exit code: \$exitCode)"))
@@ -54,9 +55,9 @@ class ShellParityFixesTest {
 
     @Test
     fun `the timeout ceiling is one hour and the schema says so`() {
-        assertTrue(vm.contains("args.optInt(\"timeout\", 900).coerceIn(1, SHELL_TIMEOUT_MAX_SEC)"))
+        assertTrue(toolExec.contains("args.optInt(\"timeout\", 900).coerceIn(1, ChatViewModel.SHELL_TIMEOUT_MAX_SEC)"))
         assertTrue(vm.contains("const val SHELL_TIMEOUT_MAX_SEC = 3600"))
-        assertFalse("no silent 900 s cap left", vm.contains("coerceIn(1, 900)"))
+        assertFalse("no silent 900 s cap left", toolExec.contains("coerceIn(1, 900)"))
         val tools = ProductionSources.read("tools/AgentTools.kt")
         assertTrue(tools.contains("Timeout in seconds (default: 900, maximum: 3600 — larger values are capped at 3600)."))
     }
