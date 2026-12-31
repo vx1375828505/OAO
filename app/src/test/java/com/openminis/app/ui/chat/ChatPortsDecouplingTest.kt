@@ -145,6 +145,16 @@ class ChatPortsDecouplingTest {
             "ChatMessageEntityMapper must have zero ViewModel code references",
             mapperCodeLines.none { it.contains("ChatViewModel") },
         )
+        assertTrue(
+            "ChatMessageEntityMapper must not read the Room MessageEntity",
+            mapperCodeLines.none { it.contains("MessageEntity") },
+        )
+        val lifecycle = ProductionSources.read("ui/chat/ChatSessionLifecycle.kt")
+        assertFalse(
+            "ChatSessionLifecycle must not call ChatViewModel.promptSafe",
+            lifecycle.contains("ChatViewModel.promptSafe"),
+        )
+        assertTrue(lifecycle.contains("ChatPromptSafety.promptSafe"))
         assertTrue(ProductionSources.read("ui/chat/ChatToolExecutor.kt").contains("internal interface ChatToolHost"))
         assertTrue(ProductionSources.read("ui/chat/SessionModelRouter.kt").contains("internal interface SessionModelRoutingHost"))
         assertTrue(ProductionSources.read("ui/chat/ChatSessionLifecycle.kt").contains("internal interface ChatSessionTitleHost"))
@@ -248,11 +258,13 @@ class ChatPortsDecouplingTest {
         )
 
         val mapped = ChatMessageEntityMapper.toChatMessages(
-            entities = entities,
+            entities = entities.map { it.toChatStoredMessage() },
             mediaBaseDir = tempDir,
             cancelledMarker = cancelled,
             legacyCancelledMarker = legacyCancelled,
         )
+        assertEquals("m1", entities[0].toChatStoredMessage().id)
+        assertEquals(entities[6].errorInfo, entities[6].toChatStoredMessage().errorInfo)
 
         assertEquals(4, mapped.size)
         assertEquals("user", mapped[0].role)

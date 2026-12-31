@@ -430,28 +430,7 @@ class ChatViewModel(
         }
 
         internal fun promptSafe(raw: String, max: Int): String =
-            raw.replace(Regex("[\"'\\[\\]{};\\\\]"), " ")
-                // Unicode quote lookalikes: a model reads curly and CJK
-                // brackets as quoting just as readily as ASCII, so leaving
-                // them in re-opens the break-out the ASCII strip closes.
-                .replace(Regex("[\\u2018\\u2019\\u201C\\u201D\\u300C\\u300D\\u300E\\u300F]"), " ")
-                // Format/bidi controls (RLO, LRO, ZWJ...) — invisible in code
-                // review, and they can reorder how the rendered line reads.
-                .replace(Regex("\\p{Cf}"), "")
-                // WHITESPACE: Kotlin Regex is java.util.regex WITHOUT
-                // UNICODE_CHARACTER_CLASS, so plain \\s is only
-                // [ \\t\\n\\x0B\\f\\r] — U+2028 LINE SEPARATOR, U+2029
-                // PARAGRAPH SEPARATOR and U+0085 NEL slip through as REAL line
-                // breaks, which is exactly the multi-line break-out this
-                // sanitizer exists to stop. \\p{Z} additionally covers NBSP
-                // (U+00A0) and the ideographic space, neither of which
-                // Kotlin's trim() removes either.
-                .replace(Regex("[\\s\\p{Z}\\u0085\\u2028\\u2029]+"), " ")
-                .trim()
-                .take(max)
-                // Trim AGAIN after the cut: take() can leave a trailing space,
-                // and the round-trip matcher compares trimmed values.
-                .trim()
+            ChatPromptSafety.promptSafe(raw, max)
 
         // [T-preflight-tool-title-nonblocking] Fields kept in each tool's
         // `required` list (so the schema keeps nudging the model to emit them —
@@ -17035,7 +17014,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
      */
     private fun List<MessageEntity>.toChatMessages(): List<ChatMessage> =
         ChatMessageEntityMapper.toChatMessages(
-            entities = this,
+            entities = map { it.toChatStoredMessage() },
             mediaBaseDir = mediaStore.mediaBaseDir,
             cancelledMarker = CANCELLED_MARKER,
             legacyCancelledMarker = LEGACY_CANCELLED_MARKER,

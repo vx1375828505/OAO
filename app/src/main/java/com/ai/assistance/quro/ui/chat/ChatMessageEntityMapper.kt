@@ -4,16 +4,25 @@ import android.net.Uri
 import android.util.Log
 import com.ai.assistance.quro.agent.ToolTitleReminder
 import com.ai.assistance.quro.agent.userask.UserAskPromptText
-import com.ai.assistance.quro.data.db.MessageEntity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * Pure mapper converting persisted Room [MessageEntity] rows into UI
- * [ChatMessage] models and decoding partial/complete tool-call JSON payloads
- * for live streaming pills and loop-detector keys. Extracted from [ChatViewModel].
- */
+// Plain row the chat mapper reads. Persistence copies these fields at the
+// host boundary; this type does not depend on Room.
+internal data class ChatStoredMessage(
+    val id: String,
+    val role: String,
+    val partsJson: String,
+    val createdAt: Long,
+    val tokenUsage: String? = null,
+    val reasoningContent: String? = null,
+    val errorInfo: String? = null,
+)
+
+// Pure mapper converting stored chat rows into UI [ChatMessage] models and
+// decoding partial/complete tool-call JSON payloads for live streaming pills
+// and loop-detector keys. Extracted from [ChatViewModel].
 internal object ChatMessageEntityMapper {
     private const val TAG = "ChatViewModel"
 
@@ -46,13 +55,11 @@ internal object ChatMessageEntityMapper {
         }
     }
 
-    /**
-     * Convert a flat list of [MessageEntity] into UI [ChatMessage]s, merging
-     * `toolResult` data from user-role messages back into their corresponding
-     * [AssistantBlock]s and folding consecutive assistant turns into one bubble.
-     */
+    // Convert a flat list of stored rows into UI [ChatMessage]s, merging
+    // `toolResult` data from user-role messages back into their corresponding
+    // [AssistantBlock]s and folding consecutive assistant turns into one bubble.
     fun toChatMessages(
-        entities: List<MessageEntity>,
+        entities: List<ChatStoredMessage>,
         mediaBaseDir: File,
         cancelledMarker: String,
         legacyCancelledMarker: String,

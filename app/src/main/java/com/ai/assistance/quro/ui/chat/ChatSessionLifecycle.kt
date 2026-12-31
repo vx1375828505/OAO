@@ -342,7 +342,7 @@ internal class ChatSessionTitleRunner(
                 var groupTitleExamples = false
                 val groupContext: List<String> = if (!autoGroupOn) emptyList() else {
                     val rendered = chatRepository.listFolders()
-                        .map { f -> f to ChatViewModel.promptSafe(f.name, GROUP_NAME_MAX) }
+                        .map { f -> f to ChatPromptSafety.promptSafe(f.name, GROUP_NAME_MAX) }
                         .filter { (_, n) -> n.isNotEmpty() }
                     val ambiguous = rendered
                         .groupingBy { (_, n) -> n.lowercase() }
@@ -354,7 +354,7 @@ internal class ChatSessionTitleRunner(
                         .take(GROUP_CONTEXT_MAX)
                     val plainLines = offered.map { (f, n) ->
                         val d = f.description?.takeIf { it.isNotBlank() }
-                            ?.let { ChatViewModel.promptSafe(it, GROUP_DESC_MAX) }
+                            ?.let { ChatPromptSafety.promptSafe(it, GROUP_DESC_MAX) }
                             ?.takeIf { it.isNotEmpty() }
                         if (d != null) "\"$n\" — $d" else "\"$n\""
                     }
@@ -467,7 +467,7 @@ internal class ChatSessionTitleRunner(
                     if (!folderName.isNullOrEmpty()) {
                         val match = chatRepository.findFolderByName(folderName)
                             ?: chatRepository.listFolders().filter {
-                                ChatViewModel.promptSafe(it.name, GROUP_NAME_MAX)
+                                ChatPromptSafety.promptSafe(it.name, GROUP_NAME_MAX)
                                     .equals(folderName.trim(), ignoreCase = true)
                             }.singleOrNull()
                         if (match != null) {
