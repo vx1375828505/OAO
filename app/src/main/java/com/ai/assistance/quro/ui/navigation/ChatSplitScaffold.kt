@@ -1010,6 +1010,9 @@ fun ChatSplitScaffoldRoute(
                         isGroupRoomAnchor = { rootId ->
                             com.ai.assistance.quro.core.novel.room.RoomRuntime.roomIdForSession(roomContext, rootId) != null
                         },
+                        onOpenTaskDetail = { taskId ->
+                            navController.safeNavigate(Routes.novelCollab(taskId))
+                        },
                     ),
             ) {
             com.ai.assistance.quro.ui.chat.ChatScreen(
