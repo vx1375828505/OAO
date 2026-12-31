@@ -147,7 +147,7 @@ class ChatPortsDecouplingTest {
         )
         assertTrue(
             "ChatMessageEntityMapper must not read the Room MessageEntity",
-            mapperCodeLines.none { it.contains("MessageEntity") },
+            mapperCodeLines.none { Regex("""\bMessageEntity\b""").containsMatchIn(it) },
         )
         val lifecycle = ProductionSources.read("ui/chat/ChatSessionLifecycle.kt")
         assertFalse(
