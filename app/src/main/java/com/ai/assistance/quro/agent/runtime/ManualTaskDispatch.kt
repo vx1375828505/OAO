@@ -235,7 +235,7 @@ object ManualTaskDispatch {
     }
 
     internal fun buildGrantJson(writePaths: List<String>): String {
-        val pathsJson = writePaths.joinToString(prefix = "[", postfix = "]") { quoteJson(it) }
+        val pathsJson = writePaths.joinToString(separator = ",", prefix = "[", postfix = "]") { quoteJson(it) }
         return "{\"claim\":[],\"write_paths\":$pathsJson,\"tools\":[],\"acceptance\":[],\"manual\":true}"
     }
 
