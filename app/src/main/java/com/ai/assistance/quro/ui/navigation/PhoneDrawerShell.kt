@@ -34,13 +34,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.quro.ui.theme.ChatColors
@@ -141,15 +145,14 @@ internal fun PhoneDrawerShell(
             if (l.token == handledLaunch) return@LaunchedEffect
             handledLaunch = l.token
             current = l.sessionId ?: current ?: newDraft()
-            if (l.openDrawer) drawerOpen = true
+            // Never auto-open the sidebar on cold start; user opens it explicitly.
         }
-        // 启动偏好读库最多等 3 秒；万一一直没结果，开一段新对话，不让首页空着。
+        // 启动偏好读库最多等 3 秒；万一一直没结果，开一段新对话，不让首页空着且不自动弹出侧边栏。
         LaunchedEffect(Unit) {
             if (current == null) {
                 kotlinx.coroutines.delay(3_000)
                 if (current == null) {
                     current = newDraft()
-                    drawerOpen = true
                 }
             }
         }
@@ -159,9 +162,12 @@ internal fun PhoneDrawerShell(
 
     val dark = ChatColors.isDark
     val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val reduceMotion = rememberReduceMotion()
-    // [T-ui-rework] Phone drawer is a flat sidebar, not a glass sheet.
+    val drawerBg = if (dark) ChatColors.background else Color(0xFFF7F8F9)
+    val drawerShape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
     BoxWithConstraints(Modifier.fillMaxSize().background(ChatColors.background)) {
         val drawerWidth = phoneDrawerWidthDp(maxWidth.value).dp
         val widthPx = with(density) { drawerWidth.toPx() }
@@ -171,6 +177,10 @@ internal fun PhoneDrawerShell(
         val springSpec = remember { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 400f) }
 
         fun animateTo(open: Boolean, velocity: Float = 0f) {
+            if (open) {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            }
             drawerOpen = open
             scope.launch {
                 val target = if (open) 0f else -widthPx
@@ -255,19 +265,20 @@ internal fun PhoneDrawerShell(
                             )
                         },
                 )
-                // [T-ui-rework] Drawer panel is a flat page with a trailing hairline.
+                // CodexHost-inspired drawer panel: calm light surface, rounded right corners, trailing hairline.
                 Box(
                     Modifier
                         .fillMaxHeight()
                         .width(drawerWidth)
                         .offset { IntOffset(offset.value.roundToInt(), 0) }
-                        .background(ChatColors.background)
+                        .clip(drawerShape)
+                        .background(drawerBg)
                         .drawBehind {
                             val stroke = 0.5.dp.toPx()
                             drawLine(
-                                color = Color.Black.copy(alpha = if (dark) 0.28f else 0.12f),
-                                start = androidx.compose.ui.geometry.Offset(size.width - stroke / 2f, 0f),
-                                end = androidx.compose.ui.geometry.Offset(size.width - stroke / 2f, size.height),
+                                color = Color.Black.copy(alpha = if (dark) 0.28f else 0.08f),
+                                start = androidx.compose.ui.geometry.Offset(size.width - stroke / 2f, 24.dp.toPx()),
+                                end = androidx.compose.ui.geometry.Offset(size.width - stroke / 2f, size.height - 24.dp.toPx()),
                                 strokeWidth = stroke,
                             )
                         }

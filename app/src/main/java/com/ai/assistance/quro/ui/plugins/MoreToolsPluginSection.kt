@@ -101,24 +101,36 @@ fun MoreToolsInstalledPluginsSection(
     if (tiles.isEmpty()) return
 
     val scheme = MaterialTheme.colorScheme
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
+    val cardColor = if (isDark) scheme.surfaceContainerLow else androidx.compose.ui.graphics.Color.White
+    val borderColor = if (isDark) scheme.outlineVariant.copy(alpha = 0.45f) else androidx.compose.ui.graphics.Color(0xFFE5E7EB)
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = stringResource(R.string.plugins_more_section_title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium,
             color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
-        // [T-ui-rework] Installed plugins are full-width rows, not icon tiles.
-        tiles.forEach { tile ->
-            InstalledPluginTile(
-                tile = tile,
-                onClick = { onOpenPlugin(tile.pluginId) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = cardColor,
+            border = BorderStroke(0.5.dp, borderColor),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                tiles.forEachIndexed { idx, tile ->
+                    InstalledPluginTile(
+                        tile = tile,
+                        showDivider = idx < tiles.lastIndex,
+                        onClick = { onOpenPlugin(tile.pluginId) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         }
     }
 }
@@ -126,24 +138,35 @@ fun MoreToolsInstalledPluginsSection(
 @Composable
 private fun InstalledPluginTile(
     tile: MorePluginTileUi,
+    showDivider: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
+    val tileBg = if (isDark) scheme.surfaceContainerHighest else androidx.compose.ui.graphics.Color(0xFFF0F1F4)
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 4.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = pluginIconForKey(tile.iconKey),
-                contentDescription = tile.title,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(tileBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = pluginIconForKey(tile.iconKey),
+                    contentDescription = tile.title,
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = tile.title,
@@ -154,13 +177,15 @@ private fun InstalledPluginTile(
                 modifier = Modifier.weight(1f),
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 36.dp)
-                .height(0.5.dp)
-                .background(scheme.outlineVariant.copy(alpha = 0.5f)),
-        )
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 54.dp, end = 14.dp)
+                    .height(0.5.dp)
+                    .background(scheme.outlineVariant.copy(alpha = 0.45f)),
+            )
+        }
     }
 }
 
