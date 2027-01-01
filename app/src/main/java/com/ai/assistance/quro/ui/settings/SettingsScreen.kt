@@ -1,5 +1,6 @@
 package com.ai.assistance.quro.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,17 +8,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Surface
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Dns
@@ -62,6 +71,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -130,27 +140,84 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     var showFeedbackSheet by remember { mutableStateOf(false) }
-    Scaffold(
-        topBar = {
-            com.ai.assistance.quro.ui.theme.CodexHostTopBar(
-                title = stringResource(R.string.settings_title),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.settings_back),
-                        )
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
+    val sheetBackdrop = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFFDCDFE5)
+    val sheetSurface = if (isDark) MaterialTheme.colorScheme.background else Color(0xFFF1F2F5)
+    val roundBtnBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White
+    val sheetShape = RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(sheetBackdrop)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .padding(top = 12.dp),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            shape = sheetShape,
+            color = sheetSurface,
+            tonalElevation = 0.dp,
+            shadowElevation = if (isDark) 0.dp else 4.dp,
         ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Sheet grabber bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (isDark) Color(0xFF52565E) else Color(0xFFC7C9CD)),
+                    )
+                }
+                // 48dp rounded-sheet header with title + circular close button
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.settings_title),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onBack),
+                        shape = CircleShape,
+                        color = roundBtnBg,
+                        border = BorderStroke(
+                            0.5.dp,
+                            if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                            else Color(0xFFE1E4E8),
+                        ),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.settings_back),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                ) {
             // -- LLM Providers --
             SettingsSection(
                 title = stringResource(R.string.settings_section_llm_providers),
@@ -406,7 +473,9 @@ fun SettingsScreen(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(28.dp))
+                }
+            }
         }
     }
 
@@ -568,7 +637,8 @@ private fun buildRepoFeedbackUrl(): String {
 }
 
 /**
- * A grouped settings section with header and optional footer, matching iOS grouped List sections.
+ * A grouped settings section with header, white rounded card container, and optional footer,
+ * matching the CodexHost mobile settings sheet reference.
  */
 @Composable
 private fun SettingsSection(
@@ -576,24 +646,37 @@ private fun SettingsSection(
     footer: String? = null,
     content: @Composable () -> Unit,
 ) {
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
+    val cardBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else Color.White
+    val cardBorder = if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f) else Color(0xFFE5E7EB)
+    val labelColor = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF737781)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 20.dp),
+            .padding(top = 18.dp),
     ) {
         // Section header
         Text(
             text = title.uppercaseForDisplay(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            color = labelColor,
             fontWeight = FontWeight.Medium,
-            letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            letterSpacing = 0.3.sp,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
         )
 
-        // [T-ui-rework] Settings home uses full-width rows, not inset cards.
-        Column(modifier = Modifier.fillMaxWidth()) {
-            content()
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = cardBg,
+            tonalElevation = 0.dp,
+            border = BorderStroke(0.5.dp, cardBorder),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                content()
+            }
         }
 
         // Section footer
@@ -610,8 +693,7 @@ private fun SettingsSection(
 }
 
 /**
- * A single settings row item with colored icon, title, optional subtitle, and chevron.
- * Styled to match iOS settings rows with SF Symbol-like colored circle icons.
+ * A single settings row item with rounded icon tile, title, optional subtitle, and chevron.
  */
 @Composable
 private fun SettingsItem(
@@ -624,23 +706,35 @@ private fun SettingsItem(
     // [T-update-channels] A small dot before the chevron.
     badge: Boolean = false,
 ) {
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
+    val tileBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFFF0F1F4)
+    val dividerColor = if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f) else Color(0xFFECEEF1)
+    val chevronTint = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else Color(0xFF8C929D)
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 52.dp)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // [T-ui-rework] Settings home icons are quiet glyphs, not iOS color circles.
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(tileBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
 
             // Title + subtitle
             Column(
@@ -670,19 +764,19 @@ private fun SettingsItem(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                tint = chevronTint,
                 modifier = Modifier.size(20.dp),
             )
         }
 
-        // Divider between items (inset to match icon alignment)
+        // Inset hairline divider aligned with title start
         if (showDivider) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 58.dp, end = 14.dp)
-                    .height(com.ai.assistance.quro.ui.theme.CodexHostChrome.HairlineThickness)
-                    .background(com.ai.assistance.quro.ui.theme.CodexHostChrome.hairlineColor()),
+                    .padding(start = 54.dp, end = 14.dp)
+                    .height(0.5.dp)
+                    .background(dividerColor),
             )
         }
     }
