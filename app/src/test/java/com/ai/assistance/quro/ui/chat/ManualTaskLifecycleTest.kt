@@ -29,7 +29,6 @@ import com.ai.assistance.quro.data.repository.ProviderRepository
 import com.ai.assistance.quro.data.session.SessionRuntime
 import com.ai.assistance.quro.logging.AppLogger
 import com.ai.assistance.quro.sandbox.ExecutionCoordinator
-import com.ai.assistance.quro.service.SessionActivityTracker
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +83,6 @@ class ManualTaskLifecycleTest {
         FastModePrefs.prime(app)
         AutoCompactPrefs.prime(app)
         ExecutionCoordinator.init(app)
-        SessionActivityTracker.init(app)
         SubAgentTerminationStore.install(app.filesDir)
 
         val db = AppDatabase.getInstance(app)
@@ -178,6 +176,12 @@ class ManualTaskLifecycleTest {
         assertTrue("Timed out waiting for: $description", predicate())
     }
 
+    // Robolectric runs Main Looper in PAUSED mode: pump idle() while awaiting off-thread latches so
+    // Dispatchers.Main.immediate continuations execute without deadlocking the test thread.
+    private fun awaitLatch(description: String, latch: CountDownLatch, timeoutMs: Long = 8_000L) {
+        awaitUntil(description, timeoutMs) { latch.count == 0L }
+    }
+
     private fun sseOk(text: String = "mock-ok"): MockResponse {
         val escaped = text.replace("\"", "\\\"").replace("\n", "\\n")
         val body =
@@ -253,7 +257,7 @@ class ManualTaskLifecycleTest {
             modelId = modelId,
             title = "Child-${UUID.randomUUID().toString().take(6)}",
             parentSessionId = root.id,
-            parentToolUseId = "manual-parent",
+            parentToolUseId = null,
         )
         createdSessions += child.id
         chatRepo.updateSessionBinding(child.id, binding, modelId)
@@ -331,7 +335,7 @@ class ManualTaskLifecycleTest {
             r1.complete(ManualTaskChildStarter.start(app, d1.taskId))
         }
 
-        assertTrue("Task 1 should reach provider", requestHit.await(5, TimeUnit.SECONDS))
+        awaitLatch("Task 1 should reach provider", requestHit)
         awaitUntil("Task 1 running in registry") {
             AgentJobRegistry.job(d1.taskId)?.state == AgentJobState.RUNNING
         }
@@ -391,7 +395,7 @@ class ManualTaskLifecycleTest {
         }
         val childVm = vmFor(childId, ChatViewModelStore.PoolKind.CHILD)
         awaitUntil("childVm finished initial load with null provider") {
-            childVm.activeEntryId.value == null
+            childVm.sessionLoadedState.value && childVm.activeEntryId.value == null
         }
 
         // Critical invariant: during provider wait, helperConfig MUST remain null while occupancy is already enforced.
@@ -439,7 +443,9 @@ class ManualTaskLifecycleTest {
         val setup = createGroupSetup(enabled = false)
         val (rootId, childId) = createSessionPair(setup)
         val childVm = vmFor(childId, ChatViewModelStore.PoolKind.CHILD)
-        awaitUntil("childVm activeEntryId initialized null") { childVm.activeEntryId.value == null }
+        awaitUntil("childVm loaded with null provider") {
+            childVm.sessionLoadedState.value && childVm.activeEntryId.value == null
+        }
 
         val plan = ManualTaskLauncher.Plan(
             taskId = "timeout-task-${UUID.randomUUID().toString().take(8)}",
@@ -473,7 +479,10 @@ class ManualTaskLifecycleTest {
         seedHeavyHistory(childId)
 
         val childVm = vmFor(childId, ChatViewModelStore.PoolKind.CHILD)
-        awaitUntil("childVm ready") { childVm.activeEntryId.value != null }
+        awaitUntil("childVm ready with history") {
+            childVm.activeEntryId.value != null && childVm.sessionLoadedState.value
+        }
+        assertNull("manual child must not get fake helperConfig on load", childVm.helperConfig)
         childVm.setAutoCompactEnabled(false)
         // Trigger ASK_USER dialog state so pendingSendText + showCompactBeforeSendPrompt are set.
         childVm.sendMessage("user-message-awaiting-compact-choice")
@@ -558,7 +567,7 @@ class ManualTaskLifecycleTest {
             result.complete(ManualTaskChildStarter.start(app, outcome.taskId))
         }
 
-        assertTrue("Compaction request should reach server", compactStarted.await(5, TimeUnit.SECONDS))
+        awaitLatch("Compaction request should reach server", compactStarted)
         val childVm = vmFor(childId, ChatViewModelStore.PoolKind.CHILD)
         awaitUntil("childVm entered compacting") { childVm.isCompacting.value }
         assertNull("helperConfig stays unset during pre-send compaction", childVm.helperConfig)
@@ -639,12 +648,14 @@ class ManualTaskLifecycleTest {
         }
 
         val vm = vmFor(rootId, ChatViewModelStore.PoolKind.NORMAL)
-        awaitUntil("rootVm ready") { vm.activeEntryId.value != null }
+        awaitUntil("rootVm ready with history") {
+            vm.activeEntryId.value != null && vm.sessionLoadedState.value
+        }
         vm.setAutoCompactEnabled(true)
 
         val outcome = vm.submitPrompt("USER_PROMPT_CANCELLED_DURING_COMPACT")
         assertEquals(ChatViewModel.SubmitOutcome.Compacting, outcome)
-        assertTrue("compaction should reach server", compactStarted.await(5, TimeUnit.SECONDS))
+        awaitLatch("compaction should reach server", compactStarted)
 
         vm.cancelCompact()
         compactHold.countDown()
@@ -676,7 +687,7 @@ class ManualTaskLifecycleTest {
         val dA = dispatchTask(rootId, childId, "CANCEL_VIA_REGISTRY", writePaths = "chapters/a")
         val rA = CompletableDeferred<Result<Unit>>()
         ioScope.launch { rA.complete(ManualTaskChildStarter.start(app, dA.taskId)) }
-        assertTrue(hitA.await(5, TimeUnit.SECONDS))
+        awaitLatch("Task A reaches server", hitA)
         awaitUntil("Task A running") { AgentJobRegistry.job(dA.taskId)?.state == AgentJobState.RUNNING }
 
         val childVm = vmFor(childId, ChatViewModelStore.PoolKind.CHILD)
@@ -706,7 +717,7 @@ class ManualTaskLifecycleTest {
         val dB = dispatchTask(rootId, childId, "CANCEL_VIA_UI_STOP", writePaths = "chapters/b")
         val rB = CompletableDeferred<Result<Unit>>()
         ioScope.launch { rB.complete(ManualTaskChildStarter.start(app, dB.taskId)) }
-        assertTrue(hitB.await(5, TimeUnit.SECONDS))
+        awaitLatch("Task B reaches server", hitB)
         awaitUntil("Task B running") { AgentJobRegistry.job(dB.taskId)?.state == AgentJobState.RUNNING }
 
         childVm.cancelStream()
@@ -724,6 +735,7 @@ class ManualTaskLifecycleTest {
     fun `cold start reconcile closes stale running task before resumePending starts pending task`() {
         val setup = createGroupSetup(enabled = true)
         val (rootId, childId) = createSessionPair(setup)
+        val (secondRootId, secondChildId) = createSessionPair(setup)
 
         val bodies = CopyOnWriteArrayList<String>()
         server.dispatcher = object : Dispatcher() {
@@ -732,6 +744,8 @@ class ManualTaskLifecycleTest {
                 return sseOk("resumed-pending-done")
             }
         }
+
+        val pendingOutcome = dispatchTask(secondRootId, secondChildId, "COLD_START_PENDING_GOAL", writePaths = "chapters/resumed")
 
         val staleRunningId = "stale-run-${UUID.randomUUID().toString().take(8)}"
         val now = System.currentTimeMillis()
@@ -759,7 +773,6 @@ class ManualTaskLifecycleTest {
                 ),
             )
         }
-        val pendingOutcome = dispatchTask(rootId, childId, "COLD_START_PENDING_GOAL", writePaths = "chapters/resumed")
 
         // Simulate app restart lifecycle: reconcile closes stale 'running' row, then resumePending starts 'pending'.
         runBlocking(Dispatchers.IO) { AgentDirectory.reconcile(now) }
@@ -774,8 +787,8 @@ class ManualTaskLifecycleTest {
         assertEquals(AgentDirectory.INTERRUPTED_REASON, staleRow?.lastError)
         assertEquals("done", pendingRow?.state)
         assertTrue(bodies.any { it.contains("COLD_START_PENDING_GOAL") })
-        val childVm = vmFor(childId, ChatViewModelStore.PoolKind.CHILD)
-        assertNull(childVm.helperConfig)
-        assertFalse(ManualTaskChildOccupancy.isOccupied(childId))
+        val secondChildVm = vmFor(secondChildId, ChatViewModelStore.PoolKind.CHILD)
+        assertNull(secondChildVm.helperConfig)
+        assertFalse(ManualTaskChildOccupancy.isOccupied(secondChildId))
     }
 }

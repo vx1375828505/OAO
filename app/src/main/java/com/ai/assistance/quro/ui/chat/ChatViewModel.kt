@@ -2964,6 +2964,11 @@ class ChatViewModel(
         val parent = session.parentSessionId ?: return
         val restored = runCatching {
             val task = com.ai.assistance.quro.agent.runtime.CollabFeed.findTaskForChild(context, parent, session.id)
+            if (task?.origin == com.ai.assistance.quro.agent.runtime.ManualTaskDispatch.ORIGIN_MANUAL ||
+                (task == null && session.parentToolUseId.isNullOrBlank())
+            ) {
+                return
+            }
             val agentName = task?.agentName?.trim()?.takeIf { it.isNotEmpty() }
             val definition = agentName?.let {
                 com.ai.assistance.quro.data.model.SubAgentRoster.resolve(it, providerRepository.subAgents)
