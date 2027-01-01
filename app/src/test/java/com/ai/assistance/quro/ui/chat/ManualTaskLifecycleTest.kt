@@ -336,10 +336,15 @@ class ManualTaskLifecycleTest {
         }
 
         awaitUntil("Task 1 should reach provider (requestHit=${requestHit.count})") {
-            requestHit.count == 0L || r1.isCompleted
+            val jobState = AgentJobRegistry.job(d1.taskId)?.state
+            requestHit.count == 0L ||
+                (r1.isCompleted && runBlocking { r1.await() }.isFailure) ||
+                jobState == AgentJobState.DONE ||
+                jobState == AgentJobState.FAILED ||
+                jobState == AgentJobState.CANCELLED
         }
         assertEquals(
-            "Task 1 should reach provider before completing; r1=${if (r1.isCompleted) runBlocking { r1.await() } else "active"} job=${AgentJobRegistry.job(d1.taskId)} bodies=${bodies.size}",
+            "Task 1 should reach provider; r1=${if (r1.isCompleted) runBlocking { r1.await() } else "active"} job=${AgentJobRegistry.job(d1.taskId)} bodies=${bodies.size}",
             0L,
             requestHit.count,
         )

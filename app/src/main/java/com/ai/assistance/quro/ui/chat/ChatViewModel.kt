@@ -9468,14 +9468,14 @@ class ChatViewModel(
         headlessAttachments: List<InputAttachment> = emptyList(),
         manualTaskId: String? = null,
     ): SubmitOutcome {
-        if (isBlockedByManualTaskOccupancy(manualTaskId = manualTaskId, userAskAnswer = userAskAnswer)) {
+        if (isBlockedByManualTaskOccupancy(manualTaskId, userAskAnswer)) {
             if (!headless) _error.value = MANUAL_TASK_OCCUPIED_ERROR
             return SubmitOutcome.Rejected("manual_task_in_progress")
         }
+        com.ai.assistance.quro.agent.jobs.AgentJobRegistry.clearDelegationMute(activeSessionId)
         // [T-android-mute-reset-on-drain] Headless submits (submitPrompt, a
         // scheduled fire into an idle chat) reach this funnel without the
         // public sendMessage, and are new work too.
-        com.ai.assistance.quro.agent.jobs.AgentJobRegistry.clearDelegationMute(activeSessionId)
         // [T-headless-own-attachments] A prompt nobody typed (scheduled fire,
         // CLI / RPC, a sub agent's result or progress report, a steer nudge,
         // a deferred answer) neither reads nor clears the composer: its text
@@ -9643,7 +9643,7 @@ class ChatViewModel(
         if (editingId != null) _editingMessageId.value = null
 
         val myTurnGen = currentTurnGen.incrementAndGet()
-        val turnJob = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        val turnJob = viewModelScope.launch {
             var streamLaunched = false
             try {
             // [T-android-send-before-load] Never write this turn into the
@@ -9836,6 +9836,9 @@ class ChatViewModel(
 
                         // Build full fallback provider list upfront (mirrors iOS triedEntries approach)
                         val fallbackProviders = buildFallbackProviders(provider)
+                        if (helperConfig != null) {
+                            println("[T-STALL-DIAG] helper setActive+fallbacks ok sid=$activeSessionId count=${fallbackProviders.size}")
+                        }
 
                         // Turn starting with a finished callback = received
                         // (idempotent with the dispatcher's own marking).
@@ -9925,6 +9928,11 @@ class ChatViewModel(
                 }
                 AppLogger.info(TAG_STREAM, "send streamJob EXIT")
             }
+            } catch (t: Throwable) {
+                if (helperConfig != null) {
+                    println("[T-STALL-DIAG] send SETUP-THROWABLE sid=${this@ChatViewModel.activeSessionId} gen=$myTurnGen ${t.javaClass.simpleName}: ${t.message}")
+                }
+                throw t
             } finally {
                 if (!streamLaunched) {
                     AppLogger.info(TAG_STREAM, "send _isStreaming=false (setup aborted)")
@@ -9937,13 +9945,14 @@ class ChatViewModel(
                 }
             }
         }
-        activeTurnJob = turnJob
-        turnJob.invokeOnCompletion {
-            if (activeTurnJob === turnJob) {
-                activeTurnJob = null
+        if (!turnJob.isCompleted) {
+            activeTurnJob = turnJob
+            turnJob.invokeOnCompletion {
+                if (activeTurnJob === turnJob) {
+                    activeTurnJob = null
+                }
             }
         }
-        turnJob.start()
         return SubmitOutcome.Sent
     }
 
@@ -11276,6 +11285,9 @@ class ChatViewModel(
         // loop or survive a cancel. A mid-loop injection that carries its own
         // prefill re-arms it (see the injectQueuedPromptsAsNewTurn call site).
         var pendingScriptedTurn: com.ai.assistance.quro.scheduled.ScriptedToolTurn? = scriptedTurnFor(prefill)
+        if (helperConfig != null) {
+            println("[T-STALL-DIAG] helper loop-enter sid=$activeSessionId turnCap=$turnCap")
+        }
         for (turn in 0 until turnCap) {
             // [stop-diag] Every iteration is one model request; turn>0 means the
             // previous turn's tool results were judged worth sending on.
