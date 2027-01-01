@@ -1,8 +1,13 @@
 package com.ai.assistance.quro.ui.sessions
 
 import com.ai.assistance.quro.ProductionSources
+import com.ai.assistance.quro.agent.userask.PendingAsk
+import com.ai.assistance.quro.agent.userask.UserAskQuestion
+import com.ai.assistance.quro.agent.userask.UserAskQuestionType
+import com.ai.assistance.quro.agent.userask.UserAskState
 import com.ai.assistance.quro.data.db.ChatSessionEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,10 +84,63 @@ class SessionTreeModelTest {
     @Test
     fun `the list renders tree rows and counts them for folder headers`() {
         val screen = ProductionSources.read("ui/sessions/SessionListScreen.kt")
-        assertTrue(screen.contains("if (!inFolder && showTree) {\n                                sessionTreeRows("))
-        assertTrue(screen.contains("SessionTreeModel.extraRowCount(it.id, treeIndex, it.id in expandedTreeParents)"))
+        assertTrue(screen.contains("SessionReviewMarkers.shouldShowTreeRows("))
+        assertTrue(screen.contains("SessionReviewMarkers.shouldShowTreeRows(row.id, treeIndex, reviewMarkers, isSearching = searching, inFolder = false)"))
+        assertTrue(screen.contains("SessionReviewMarkers.shouldShowTreeRows(id, treeIndex, reviewMarkers, isSearching = searching, inFolder = true)"))
+        assertTrue(screen.contains("SessionTreeModel.extraRowCount(it.id, treeIndex, it.id in expandedTreeParents)") ||
+            screen.contains("SessionTreeModel.extraRowCount(row.id, treeIndex, row.id in expandedTreeParents)"))
+        assertTrue(screen.contains("SessionTreeModel.extraRowCount(id, treeIndex, id in expandedTreeParents)"))
         assertTrue(screen.contains("val showTree = !(isSearchActive && searchQuery.isNotBlank())"))
+        assertTrue(screen.contains("ReviewLocateRequest.request(sessionId, target)"))
         val vm = ProductionSources.read("ui/sessions/SessionListViewModel.kt")
         assertTrue(vm.contains("childrenByParent.value = SessionTreeModel.childrenIndex(rows)"))
+    }
+
+    @Test
+    fun `tree visibility preserves folder and search pending reviews with isolation`() {
+        val confirmAsk = PendingAsk(
+            requestId = "req-confirm",
+            sessionId = "a1",
+            toolCallId = "tc-confirm",
+            questions = listOf(UserAskQuestion(type = UserAskQuestionType.CONFIRM, question = "Approve write?")),
+            answers = emptyList(),
+            state = UserAskState.PENDING,
+            createdAtMs = 100L,
+            expiresAtMs = null,
+            timeoutMinutes = 0,
+        )
+        val decideAsk = PendingAsk(
+            requestId = "req-decide",
+            sessionId = "a1",
+            toolCallId = "tc-decide",
+            questions = listOf(UserAskQuestion(type = UserAskQuestionType.OPTIONS, question = "Choose option")),
+            answers = emptyList(),
+            state = UserAskState.PENDING,
+            createdAtMs = 50L,
+            expiresAtMs = null,
+            timeoutMinutes = 0,
+        )
+        val markers = SessionReviewMarkers.derive(listOf(confirmAsk, decideAsk))
+
+        // Outside search: folder parents and ungrouped parents both show tree rows.
+        assertTrue(SessionReviewMarkers.shouldShowTreeRows("root", index, emptyMap(), isSearching = false, inFolder = false))
+        assertTrue(SessionReviewMarkers.shouldShowTreeRows("root", index, emptyMap(), isSearching = false, inFolder = true))
+        assertFalse(SessionReviewMarkers.shouldShowTreeRows("lonely", index, emptyMap(), isSearching = false, inFolder = true))
+
+        // During search: only parents with pending review/decide descendants show tree rows.
+        assertTrue(SessionReviewMarkers.shouldShowTreeRows("root", index, markers, isSearching = true, inFolder = true))
+        assertFalse(SessionReviewMarkers.shouldShowTreeRows("root", index, emptyMap(), isSearching = true, inFolder = true))
+        assertFalse(SessionReviewMarkers.shouldShowTreeRows("lonely", index, markers, isSearching = true, inFolder = true))
+
+        // Clearing the single confirm ask leaves only the decide marker and preserves its target.
+        val afterClear = SessionReviewMarkers.derive(
+            listOf(confirmAsk.copy(state = UserAskState.ANSWERED), decideAsk),
+        )
+        val remaining = afterClear["a1"]!!
+        assertEquals(SessionReviewMarkers.Kind.DECIDE, remaining.kind)
+        assertEquals(0, remaining.reviewCount)
+        assertEquals(1, remaining.decideCount)
+        assertEquals("tc-decide", remaining.primaryTarget?.toolCallId)
+        assertTrue(SessionReviewMarkers.shouldShowTreeRows("root", index, afterClear, isSearching = true, inFolder = true))
     }
 }
