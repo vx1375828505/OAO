@@ -1,6 +1,6 @@
 # 📌 项目进度 · PROGRESS
 
-> [T-layer-decouple] 任务卡收尾 · cursor/oao-phase2-decouple-a76c · Dot 驳回 `a2d81606`：忙碌子会话仍可再派，第二次派发会改掉正在运行的写权限，并把新目标排进队列。现在同一子会话有 pending/running 任务就拒绝，启动前先占用空闲子会话；忙碌时不改 helper 配置、不排队。本分支 CI 打开 store debug，并跑 github 与 store 两套单测。本机不能编译，待 CI。草稿分支，未合并、未发版。
+> [T-layer-decouple] 任务卡收尾 · cursor/oao-phase2-decouple-a76c · Dot 驳回 `a2d81606`：忙碌子会话仍可再派，第二次派发会改掉正在运行的写权限，并把新目标排进队列。现在同一子会话有 pending/running 任务就拒绝，启动前先占用空闲子会话；忙碌时不改 helper 配置、不排队。本分支 CI 分开构建 github 与 store debug，并分开跑两套单测，避免两套 Kotlin 编译同时占满内存。本机不能编译，待 CI。草稿分支，未合并、未发版。
 
 > [T-layer-decouple] 第二阶段解耦 · cursor/oao-phase2-decouple-a76c · 基线 #74 `64d7b474`。消息映射改为只读 `ChatStoredMessage`，Room `MessageEntity` 只在宿主适配器里拷贝字段；标题分组清洗改走 `ChatPromptSafety`，`ChatSessionLifecycle` 不再调用 `ChatViewModel.promptSafe`。任务卡功能复核等 Gemini #75 交付后再做。本机不能编译，待 CI。草稿分支，未合并、未发版。
 
