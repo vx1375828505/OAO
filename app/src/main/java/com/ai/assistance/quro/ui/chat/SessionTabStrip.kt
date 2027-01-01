@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.SubdirectoryArrowRight
 import androidx.compose.material3.Icon
@@ -24,8 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -38,8 +41,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ai.assistance.quro.R
+import com.ai.assistance.quro.agent.runtime.ManualTaskDispatch
 import com.ai.assistance.quro.data.db.ChatSessionEntity
 import com.ai.assistance.quro.data.repository.ChatRepository
+import com.ai.assistance.quro.ui.novel.ManualTaskDispatchSheet
 
 /**
  * [T-codex-host-mobile-ui] Horizontal main/sub-session tab model below the chat title bar.
@@ -56,6 +61,7 @@ data class SessionTabBridge(
     val chatRepository: ChatRepository,
     val onSelectSession: (String) -> Unit,
     val isGroupRoomAnchor: (String) -> Boolean = { false },
+    val onOpenTaskDetail: (String) -> Unit = {},
 )
 
 internal val LocalSessionTabBridge = staticCompositionLocalOf<SessionTabBridge?> { null }
@@ -212,12 +218,122 @@ internal fun ActiveSessionTabStrip(
         }
     }
 
-    SessionTabStripHost(
-        currentSessionId = currentSessionId,
-        state = state,
-        onSelectSession = bridge.onSelectSession,
-        modifier = modifier,
-    )
+    var showDispatchSheet by remember(currentSessionId) { mutableStateOf(false) }
+    var lastDispatch by remember(currentSessionId) {
+        mutableStateOf<ManualTaskDispatch.DispatchOutcome?>(null)
+    }
+
+    val isCurrentFamilyLoaded = state.forSessionId == currentSessionId &&
+        !state.isGroupRoom &&
+        state.familySessions.isNotEmpty()
+    val rootSession = remember(state, isCurrentFamilyLoaded) {
+        if (!isCurrentFamilyLoaded) null
+        else state.familySessions.firstOrNull { it.parentSessionId.isNullOrBlank() }
+            ?: state.familySessions.firstOrNull()
+    }
+    val existingChildren = remember(state, rootSession) {
+        if (rootSession == null) emptyList()
+        else state.familySessions
+            .filter { it.id != rootSession.id }
+            .sortedBy { it.createdAt }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                SessionTabStripHost(
+                    currentSessionId = currentSessionId,
+                    state = state,
+                    onSelectSession = bridge.onSelectSession,
+                )
+            }
+            if (isCurrentFamilyLoaded && rootSession != null && currentSessionId == rootSession.id) {
+                val scheme = MaterialTheme.colorScheme
+                Row(
+                    modifier = Modifier
+                        .padding(end = 8.dp, top = 2.dp, bottom = 2.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showDispatchSheet = true }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AddTask,
+                        contentDescription = "手动派任务",
+                        modifier = Modifier.size(14.dp),
+                        tint = scheme.primary,
+                    )
+                    Text(
+                        text = "派任务",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.primary,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        val outcome = lastDispatch
+        if (outcome != null) {
+            val scheme = MaterialTheme.colorScheme
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(scheme.surfaceVariant.copy(alpha = 0.5f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = if (outcome.readOnly) "已派发 1 项只读任务" else "已派发 1 项任务",
+                    fontSize = 12.sp,
+                    color = scheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "查看任务",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.primary,
+                    modifier = Modifier.clickable { bridge.onOpenTaskDetail(outcome.taskId) },
+                )
+                Text(
+                    text = "进入子会话",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.primary,
+                    modifier = Modifier.clickable { bridge.onSelectSession(outcome.runSessionId) },
+                )
+                Text(
+                    text = "收起",
+                    fontSize = 12.sp,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { lastDispatch = null },
+                )
+            }
+        }
+    }
+
+    if (showDispatchSheet && rootSession != null) {
+        ManualTaskDispatchSheet(
+            sourceSessionId = rootSession.id,
+            existingChildren = existingChildren,
+            chatRepository = bridge.chatRepository,
+            isGroupRoomAnchor = bridge.isGroupRoomAnchor,
+            onDismiss = { showDispatchSheet = false },
+            onDispatched = { outcome ->
+                showDispatchSheet = false
+                lastDispatch = outcome
+            },
+        )
+    }
 }
 
 @Composable

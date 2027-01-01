@@ -80,6 +80,12 @@ interface AgentRuntimeDao : CheckpointStore {
     @Query("SELECT * FROM agent_tasks WHERE state = 'running'")
     suspend fun runningTasks(): List<AgentTaskEntity>
 
+    @Query("SELECT * FROM agent_tasks WHERE state IN ('pending', 'running')")
+    suspend fun activeTasks(): List<AgentTaskEntity>
+
+    @Query("SELECT * FROM agent_tasks WHERE origin = 'manual' AND state = 'pending'")
+    suspend fun pendingManualTasks(): List<AgentTaskEntity>
+
     @Query(
         "UPDATE agent_tasks SET state = :state, last_error = :error, " +
             "finished_at = :now, updated_at = :now WHERE id = :id",

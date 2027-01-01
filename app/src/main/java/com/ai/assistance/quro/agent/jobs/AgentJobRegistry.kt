@@ -53,7 +53,7 @@ import java.util.UUID
 // loop's Main hops, Compose, and the RPC layer's Main dispatch). Reads via the
 // StateFlow are safe from anywhere.
 
-enum class AgentJobOrigin { TOOL, CLI, SHORTCUT, SCHEDULED }
+enum class AgentJobOrigin { TOOL, CLI, SHORTCUT, SCHEDULED, MANUAL }
 
 sealed class AgentJobTrigger {
     object Immediate : AgentJobTrigger()
@@ -331,14 +331,18 @@ object AgentJobRegistry {
         deadlineAt: Long? = null,
         maxAttempts: Int? = null,
         dependsOn: List<String> = emptyList(),
+        // Manual dispatch already wrote this task id. Reuse it so the child
+        // run updates that row instead of inserting a second task.
+        id: String? = null,
     ): AgentJob {
+        if (id != null) _jobs.value[id]?.let { return it }
         val resolvedThen = then ?: if (target.isChildOfCurrent) AgentJobThen.FollowUpParent(null) else AgentJobThen.None
         // S1: a child inherits its parent session's correlation thread. A root
         // child starts one, and its own session id carries it to grandchildren.
         val correlation = (target as? AgentJobTarget.ChildOfCurrent)
             ?.let { correlationForSession(it.parentSessionId) }
         val job = AgentJob(
-            id = UUID.randomUUID().toString(), label = label, title = title, origin = origin,
+            id = id ?: UUID.randomUUID().toString(), label = label, title = title, origin = origin,
             trigger = trigger, target = target, prompt = prompt, then = resolvedThen,
             agentName = agentName, runSessionId = runSessionId, wasResumed = wasResumed,
             correlationId = correlation, priority = priority, deadlineAt = deadlineAt,

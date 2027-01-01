@@ -116,6 +116,25 @@ object SessionReviewMarkers {
         }
         return Summary(review = review, decide = decide)
     }
+
+    /**
+     * Whether the sidebar should render a parent session's child tree rows.
+     *
+     * - Outside search: always when the parent has children (including inside
+     *   folders/groups) so pending review/decide markers are never hidden.
+     * - During search: only when at least one descendant has a pending REVIEW
+     *   or DECIDE marker, keeping search focused without dropping pending reviews.
+     */
+    fun shouldShowTreeRows(
+        parentId: String,
+        index: Map<String, List<com.ai.assistance.quro.data.db.ChatSessionEntity>>,
+        markers: Map<String, Marker>,
+        isSearching: Boolean,
+        inFolder: Boolean = false,
+    ): Boolean {
+        if (index[parentId].isNullOrEmpty()) return false
+        return if (!isSearching) true else !summary(parentId, index, markers).isEmpty
+    }
 }
 
 /**
