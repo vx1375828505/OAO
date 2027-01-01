@@ -2409,16 +2409,31 @@ class ChatViewModel(
     @Volatile
     private var streamJob: Job? = null
     @Volatile
-    private var cancelledStreamJob: Job? = null
+    private var activeTurnJob: Job? = null
+    private val currentTurnGen = java.util.concurrent.atomic.AtomicLong(0L)
+    private val cancelledTurnGens = java.util.Collections.synchronizedSet(java.util.LinkedHashSet<Long>())
     @Volatile
     private var pendingCompactSendJob: Job? = null
     private var currentProvider: LLMProvider? = null
 
-    internal val currentStreamJob: Job?
-        get() = streamJob
+    internal val currentTurnJob: Job?
+        get() = activeTurnJob
 
-    internal fun wasStreamJobCancelled(job: Job?): Boolean =
-        job != null && cancelledStreamJob === job
+    internal fun currentTurnGeneration(): Long = currentTurnGen.get()
+
+    internal fun wasTurnGenerationCancelled(gen: Long): Boolean =
+        gen > 0L && gen in cancelledTurnGens
+
+    private fun recordCancelledTurnGeneration(gen: Long) {
+        if (gen <= 0L) return
+        synchronized(cancelledTurnGens) {
+            cancelledTurnGens.add(gen)
+            while (cancelledTurnGens.size > 64) {
+                val eldest = cancelledTurnGens.firstOrNull() ?: break
+                cancelledTurnGens.remove(eldest)
+            }
+        }
+    }
 
     internal fun isManualTaskBusyOnSession(): Boolean =
         _isStreaming.value ||
@@ -9627,7 +9642,8 @@ class ChatViewModel(
         val editingId = if (headless) null else _editingMessageId.value
         if (editingId != null) _editingMessageId.value = null
 
-        viewModelScope.launch {
+        val myTurnGen = currentTurnGen.incrementAndGet()
+        val turnJob = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             var streamLaunched = false
             try {
             // [T-android-send-before-load] Never write this turn into the
@@ -9801,25 +9817,26 @@ class ChatViewModel(
                     // sessions get SessionConcurrencyManager.MAX_CONCURRENT (6).
                     if (holdsSlot) SessionConcurrencyManager.acquireSlot(activeSessionId)
                     AppLogger.debug(TAG_STREAM, "send streamJob slot acquired")
-                    SessionActivityTracker.setActive(
-                    activeSessionId,
-                    onStop = { cancelStream() },
-                    // [T-android-overlay-multitask] The capsule names the task
-                    // rather than the assistant, so it needs this session's title.
-                    sessionTitle = overlaySessionTitle(),
-                )
-
-                    // Resolve the active group's fallback strategy
-                    val activeFallbackStrategy = run {
-                        val groupId = _selectedGroupId.value
-                        groupId?.let { providerRepository.config.value.modelGroups.find { g -> g.id == it }?.fallbackStrategy }
-                            ?: com.ai.assistance.quro.data.model.FallbackStrategy.default
-                    }
-
-                    // Build full fallback provider list upfront (mirrors iOS triedEntries approach)
-                    val fallbackProviders = buildFallbackProviders(provider)
 
                     try {
+                        SessionActivityTracker.setActive(
+                            activeSessionId,
+                            onStop = { cancelStream() },
+                            // [T-android-overlay-multitask] The capsule names the task
+                            // rather than the assistant, so it needs this session's title.
+                            sessionTitle = overlaySessionTitle(),
+                        )
+
+                        // Resolve the active group's fallback strategy
+                        val activeFallbackStrategy = run {
+                            val groupId = _selectedGroupId.value
+                            groupId?.let { providerRepository.config.value.modelGroups.find { g -> g.id == it }?.fallbackStrategy }
+                                ?: com.ai.assistance.quro.data.model.FallbackStrategy.default
+                        }
+
+                        // Build full fallback provider list upfront (mirrors iOS triedEntries approach)
+                        val fallbackProviders = buildFallbackProviders(provider)
+
                         // Turn starting with a finished callback = received
                         // (idempotent with the dispatcher's own marking).
                         markCallbackDelivery(
@@ -9848,6 +9865,9 @@ class ChatViewModel(
                         AppLogger.info(TAG_STREAM, "send drainQueuedPrompts RETURN")
                     } catch (e: CancellationException) {
                         AppLogger.info(TAG_STREAM, "send runAgentLoop CANCELLED")
+                        if (helperConfig != null) {
+                            println("[T-STALL-DIAG] send CANCELLED sid=$activeSessionId gen=$myTurnGen msg=${e.message}")
+                        }
                         markCallbackDelivery(
                             finishedCallbackJobIds(listOf(text)),
                             com.ai.assistance.quro.agent.jobs.SubAgentTermination.Delivery.FAILED,
@@ -9855,6 +9875,9 @@ class ChatViewModel(
                         )
                         Log.d(TAG, "Agent loop cancelled")
                     } catch (e: Exception) {
+                        if (helperConfig != null) {
+                            println("[T-STALL-DIAG] send EXCEPTION sid=$activeSessionId gen=$myTurnGen ${e.javaClass.simpleName}: ${e.message}")
+                        }
                         markCallbackDelivery(
                             finishedCallbackJobIds(listOf(text)),
                             com.ai.assistance.quro.agent.jobs.SubAgentTermination.Delivery.FAILED,
@@ -9905,10 +9928,22 @@ class ChatViewModel(
             } finally {
                 if (!streamLaunched) {
                     AppLogger.info(TAG_STREAM, "send _isStreaming=false (setup aborted)")
-                    _isStreaming.value = false
+                    if (helperConfig != null) {
+                        println("[T-STALL-DIAG] send SETUP-ABORT sid=${this@ChatViewModel.activeSessionId} gen=$myTurnGen")
+                    }
+                    if (currentTurnGen.get() == myTurnGen) {
+                        _isStreaming.value = false
+                    }
                 }
             }
         }
+        activeTurnJob = turnJob
+        turnJob.invokeOnCompletion {
+            if (activeTurnJob === turnJob) {
+                activeTurnJob = null
+            }
+        }
+        turnJob.start()
         return SubmitOutcome.Sent
     }
 
@@ -11558,6 +11593,9 @@ class ChatViewModel(
                         TAG,
                         "[AutoCompact] stopping turn: context exhausted and compaction cannot recover",
                     )
+                    if (helperConfig != null) {
+                        println("[T-STALL-DIAG] inLoopContext STOP sid=$activeSessionId")
+                    }
                     // [T-android-inloop-stop-thinking-orphan] Finalize the
                     // assistant message before leaving the loop.
                     //
@@ -16357,7 +16395,10 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
             com.ai.assistance.quro.agent.jobs.AgentJobRegistry.dropQueuedDelegations(activeSessionId, "user-stopped")
             com.ai.assistance.quro.agent.jobs.AgentJobRegistry.cancelAll(activeSessionId, "user-stopped")
         }
-        cancelledStreamJob = streamJob
+        if (wasStreaming || activeTurnJob?.isActive == true || streamJob?.isActive == true) {
+            recordCancelledTurnGeneration(currentTurnGen.get())
+        }
+        activeTurnJob?.cancel()
         streamJob?.cancel()
         _isStreaming.value = false
         // T-streaming-side-channel: flush any in-flight delta back into the

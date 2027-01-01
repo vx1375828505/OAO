@@ -335,7 +335,14 @@ class ManualTaskLifecycleTest {
             r1.complete(ManualTaskChildStarter.start(app, d1.taskId))
         }
 
-        awaitLatch("Task 1 should reach provider", requestHit)
+        awaitUntil("Task 1 should reach provider (requestHit=${requestHit.count})") {
+            requestHit.count == 0L || r1.isCompleted
+        }
+        assertEquals(
+            "Task 1 should reach provider before completing; r1=${if (r1.isCompleted) runBlocking { r1.await() } else "active"} job=${AgentJobRegistry.job(d1.taskId)} bodies=${bodies.size}",
+            0L,
+            requestHit.count,
+        )
         awaitUntil("Task 1 running in registry") {
             AgentJobRegistry.job(d1.taskId)?.state == AgentJobState.RUNNING
         }
@@ -727,8 +734,9 @@ class ManualTaskLifecycleTest {
                 AgentJobRegistry.job(dB.taskId)?.state == AgentJobState.CANCELLED
         }
         assertNull("helperConfig must restore after UI Stop", childVm.helperConfig)
-        val dbB = runBlocking(Dispatchers.IO) { CollabFeed.dao(app).task(dB.taskId) }
-        assertEquals("cancelled", dbB?.state)
+        awaitUntil("Task B cancelled state persists in DB") {
+            runBlocking(Dispatchers.IO) { CollabFeed.dao(app).task(dB.taskId)?.state } == "cancelled"
+        }
     }
 
     @Test
@@ -781,13 +789,19 @@ class ManualTaskLifecycleTest {
         awaitUntil("pending manual task completes after cold-start reconcile") {
             AgentJobRegistry.job(pendingOutcome.taskId)?.state == AgentJobState.DONE
         }
+        awaitUntil("pending manual task done state persists in DB") {
+            runBlocking(Dispatchers.IO) { CollabFeed.dao(app).task(pendingOutcome.taskId)?.state } == "done"
+        }
         val staleRow = runBlocking(Dispatchers.IO) { CollabFeed.dao(app).task(staleRunningId) }
         val pendingRow = runBlocking(Dispatchers.IO) { CollabFeed.dao(app).task(pendingOutcome.taskId) }
         assertEquals("failed", staleRow?.state)
         assertEquals(AgentDirectory.INTERRUPTED_REASON, staleRow?.lastError)
         assertEquals("done", pendingRow?.state)
-        assertTrue(bodies.any { it.contains("COLD_START_PENDING_GOAL") })
         val secondChildVm = vmFor(secondChildId, ChatViewModelStore.PoolKind.CHILD)
+        assertTrue(
+            "Expected COLD_START_PENDING_GOAL request; bodies=${bodies.size} job=${AgentJobRegistry.job(pendingOutcome.taskId)} error=${secondChildVm.error.value} msgs=${secondChildVm.messages.value.map { "${it.role}:${it.error}:${it.content.take(40)}" }}",
+            bodies.any { it.contains("COLD_START_PENDING_GOAL") },
+        )
         assertNull(secondChildVm.helperConfig)
         assertFalse(ManualTaskChildOccupancy.isOccupied(secondChildId))
     }

@@ -197,16 +197,17 @@ object ManualTaskChildStarter {
                     error("child session did not start ($outcome)")
                 }
 
-                val turnJob = vm.currentStreamJob
+                val turnGen = vm.currentTurnGeneration()
+                val turnJob = vm.currentTurnJob
                 registry.markRunning(plan.taskId, plan.childSessionId) {
                     scope.launch(Dispatchers.Main.immediate) {
                         if (vm.isCompacting.value) vm.cancelCompact()
-                        if (vm.isStreaming.value) vm.cancelStream()
+                        if (vm.isStreaming.value || turnJob?.isActive == true) vm.cancelStream()
                     }
                 }
                 if (registry.job(plan.taskId)?.state == AgentJobState.CANCELLED) {
                     if (vm.isCompacting.value) vm.cancelCompact()
-                    if (vm.isStreaming.value) vm.cancelStream()
+                    if (vm.isStreaming.value || turnJob?.isActive == true) vm.cancelStream()
                 }
 
                 started = true
@@ -217,34 +218,57 @@ object ManualTaskChildStarter {
                             vm.isStreaming.first { !it }
                         }
                         val cancelled = registry.job(plan.taskId)?.state == AgentJobState.CANCELLED ||
-                            vm.wasStreamJobCancelled(turnJob)
+                            vm.wasTurnGenerationCancelled(turnGen)
                         val turnAssistant = vm.messages.value
                             .drop(messageCountBefore)
                             .lastOrNull { it.role == "assistant" }
-                        val failed = turnAssistant?.error != null ||
-                            (turnAssistant == null && !cancelled && vm.error.value != null)
+                        val failed = !cancelled && (
+                            turnAssistant == null ||
+                                turnAssistant.error != null ||
+                                vm.error.value != null
+                            )
                         val state = when {
                             cancelled -> AgentJobState.CANCELLED
                             failed -> AgentJobState.FAILED
                             else -> AgentJobState.DONE
+                        }
+                        val errorDetail = if (state == AgentJobState.FAILED) {
+                            turnAssistant?.error ?: vm.error.value ?: "manual task ended without assistant response"
+                        } else null
+                        if (state == AgentJobState.FAILED) {
+                            println(
+                                "[T-STALL-DIAG] manualTask FAILED task=${plan.taskId.take(8)} " +
+                                    "sid=${plan.childSessionId.take(8)} hasAssistant=${turnAssistant != null} reason=$errorDetail",
+                            )
                         }
                         withContext(NonCancellable) {
                             vm.helperConfig = previousConfig
                             registry.finish(
                                 plan.taskId,
                                 state,
-                                if (state == AgentJobState.CANCELLED) null else turnAssistant?.content,
+                                when (state) {
+                                    AgentJobState.CANCELLED -> null
+                                    AgentJobState.FAILED -> turnAssistant?.content?.takeIf { it.isNotBlank() } ?: errorDetail
+                                    else -> turnAssistant?.content
+                                },
                             )
                         }
-                    } catch (_: Throwable) {
+                    } catch (failure: Throwable) {
                         withContext(NonCancellable) {
                             vm.helperConfig = previousConfig
-                            val cancelled = registry.job(plan.taskId)?.state == AgentJobState.CANCELLED ||
-                                vm.wasStreamJobCancelled(turnJob)
+                            val cancelled = failure is CancellationException ||
+                                registry.job(plan.taskId)?.state == AgentJobState.CANCELLED ||
+                                vm.wasTurnGenerationCancelled(turnGen)
+                            if (!cancelled) {
+                                println(
+                                    "[T-STALL-DIAG] manualTask THROWABLE task=${plan.taskId.take(8)} " +
+                                        "sid=${plan.childSessionId.take(8)} ${failure.javaClass.simpleName}: ${failure.message}",
+                                )
+                            }
                             registry.finish(
                                 plan.taskId,
                                 if (cancelled) AgentJobState.CANCELLED else AgentJobState.FAILED,
-                                null,
+                                if (cancelled) null else failure.message,
                             )
                         }
                     } finally {
