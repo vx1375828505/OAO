@@ -45,14 +45,24 @@ object ManualTaskLauncher {
         CollabFeed.dao(context).pendingManualTasks().map { it.id }
 
     suspend fun childHasOtherActiveTask(context: Context, childSessionId: String, taskId: String): Boolean =
-        CollabFeed.dao(context).activeTasks().any { task ->
-            task.runSessionId == childSessionId && task.id != taskId
-        }
+        ManualTaskChildOccupancy.activeTaskId(childSessionId)?.let { it != taskId } == true ||
+            CollabFeed.dao(context).activeTasks().any { task ->
+                task.runSessionId == childSessionId && task.id != taskId
+            }
 
     suspend fun markFailed(context: Context, taskId: String, reason: String) {
         CollabFeed.dao(context).closeInterruptedTask(
             taskId,
             "failed",
+            reason,
+            System.currentTimeMillis(),
+        )
+    }
+
+    suspend fun markCancelled(context: Context, taskId: String, reason: String) {
+        CollabFeed.dao(context).closeInterruptedTask(
+            taskId,
+            "cancelled",
             reason,
             System.currentTimeMillis(),
         )
