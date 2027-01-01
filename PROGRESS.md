@@ -1,6 +1,6 @@
 # 📌 项目进度 · PROGRESS
 
-> [T-layer-decouple] 任务卡收尾 · cursor/oao-phase2-decouple-a76c · 已并入 #75 已验证头 `18a49094`。手动派发原先只写入 pending 任务，子会话不会开工，重启也不会续跑。现在派发后按原 helper 门禁启动子会话，只读不带写目录，重启后续跑仍为 pending 的手动任务。本机不能编译，待 CI。
+> [T-layer-decouple] 任务卡收尾 · cursor/oao-phase2-decouple-a76c · 已并入 #75 已验证头 `18a49094`。手动派发原先只写入 pending 任务，子会话不会开工，重启也不会续跑。现在派发后按原 helper 门禁启动子会话，只读不带写目录，重启后续跑仍为 pending 的手动任务。子会话启动放在 `ui/chat`，`agent/runtime` 不再引用聊天界面。本机不能编译，待 CI。
 
 > [T-layer-decouple] 第二阶段解耦 · cursor/oao-phase2-decouple-a76c · 基线 #74 `64d7b474`。消息映射改为只读 `ChatStoredMessage`，Room `MessageEntity` 只在宿主适配器里拷贝字段；标题分组清洗改走 `ChatPromptSafety`，`ChatSessionLifecycle` 不再调用 `ChatViewModel.promptSafe`。任务卡功能复核等 Gemini #75 交付后再做。本机不能编译，待 CI。草稿分支，未合并、未发版。
 

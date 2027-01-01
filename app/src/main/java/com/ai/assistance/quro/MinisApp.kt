@@ -553,7 +553,7 @@ class MinisApp : Application(), ImageLoaderFactory {
         com.ai.assistance.quro.agent.runtime.AgentDirectory.reconcileColdStart()
         // Pending manual dispatches were never marked running, so cold-start
         // reconcile leaves them. Start them again after the roster is idle.
-        com.ai.assistance.quro.agent.runtime.ManualTaskLauncher.resumePending(this)
+        com.ai.assistance.quro.ui.chat.ManualTaskChildStarter.resumePending(this)
         // S4: workflow states persist under filesDir/novel/workflows and share
         // the checkpoint table with the runtime.
         com.ai.assistance.quro.core.novel.workflow.ChapterWorkflowRuntime

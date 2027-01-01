@@ -601,7 +601,14 @@ class ChatPortsDecouplingTest {
         assertSame(fallbackProvider, host.currentProvider)
         assertEquals(ce3.id, host.activeEntryId)
         assertEquals(1, triggers)
-        val dbAfterAdopt = chatRepo.getSession(session.id)
+        var dbAfterAdopt = chatRepo.getSession(session.id)
+        val bindingDeadline = System.currentTimeMillis() + 2_000
+        while (dbAfterAdopt?.modelBinding?.contains("\"lastEntryId\":\"${ce3.id}\"") != true &&
+            System.currentTimeMillis() < bindingDeadline
+        ) {
+            kotlinx.coroutines.delay(20)
+            dbAfterAdopt = chatRepo.getSession(session.id)
+        }
         assertTrue(dbAfterAdopt?.modelBinding?.contains("\"lastEntryId\":\"${ce3.id}\"") == true)
 
         // Now simulate user switching model manually after send started

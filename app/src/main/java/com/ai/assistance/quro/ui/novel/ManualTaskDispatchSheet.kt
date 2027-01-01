@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.quro.agent.runtime.ManualTaskDispatch
 import com.ai.assistance.quro.data.db.ChatSessionEntity
 import com.ai.assistance.quro.data.repository.ChatRepository
+import com.ai.assistance.quro.ui.chat.ManualTaskChildStarter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -242,11 +243,20 @@ fun ManualTaskDispatchSheet(
                                 ),
                             )
                         }
+                        val started = result.getOrNull()?.let { outcome ->
+                            ManualTaskChildStarter.start(
+                                context.applicationContext,
+                                outcome.taskId,
+                            )
+                        }
                         submitting = false
-                        result.onSuccess { outcome ->
+                        val outcome = result.getOrNull()
+                        if (outcome != null && started?.isSuccess == true) {
                             onDispatched(outcome)
-                        }.onFailure { err ->
-                            errorText = err.message ?: "派发失败，请稍后重试。"
+                        } else {
+                            errorText = started?.exceptionOrNull()?.message
+                                ?: result.exceptionOrNull()?.message
+                                ?: "派发失败，请稍后重试。"
                         }
                     }
                 },

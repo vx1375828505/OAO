@@ -409,18 +409,6 @@ object ManualTaskDispatch {
         val records = buildRecords(validated = validated, runSessionId = runSessionId)
         dao.upsertTask(records.task)
         dao.insertEvent(records.grantEvent)
-        val started = ManualTaskLauncher.start(context, records.task.id)
-        if (started.isFailure) {
-            dao.closeInterruptedTask(
-                records.task.id,
-                "failed",
-                started.exceptionOrNull()?.message ?: "manual task failed to start",
-                System.currentTimeMillis(),
-            )
-            return Result.failure(
-                started.exceptionOrNull() ?: IllegalStateException("manual task failed to start"),
-            )
-        }
 
         return Result.success(
             DispatchOutcome(
