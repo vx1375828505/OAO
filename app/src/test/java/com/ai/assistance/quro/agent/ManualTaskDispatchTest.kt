@@ -325,4 +325,48 @@ class ManualTaskDispatchTest {
             (groupErr as ManualTaskDispatch.ValidationResult.Error).code,
         )
     }
+
+    @Test
+    fun manualLaunchPlanKeepsReadOnlyAndGrantedWritePaths() {
+        val readOnly = ManualTaskDispatch.buildRecords(
+            validated = ManualTaskDispatch.Validated(
+                sourceSessionId = "main-1",
+                sourceWorkId = "work-a",
+                goal = "只读核对称呼",
+                writePaths = emptyList(),
+                target = ManualTaskDispatch.TargetChoice.Existing("child-1"),
+            ),
+            runSessionId = "child-1",
+            taskId = "task-read",
+            eventId = "evt-read",
+            nowMillis = 1L,
+        )
+        val readPlan = com.ai.assistance.quro.agent.runtime.ManualTaskLauncher.plan(
+            readOnly.task,
+            readOnly.grantEvent.payloadJson,
+        )
+        assertEquals("task-read", readPlan.taskId)
+        assertEquals("child-1", readPlan.childSessionId)
+        assertEquals("只读核对称呼", readPlan.prompt)
+        assertTrue(readPlan.writePaths.isEmpty())
+
+        val writable = ManualTaskDispatch.buildRecords(
+            validated = ManualTaskDispatch.Validated(
+                sourceSessionId = "main-1",
+                sourceWorkId = "work-a",
+                goal = "改第三章",
+                writePaths = listOf("chapters/draft"),
+                target = ManualTaskDispatch.TargetChoice.Existing("child-1"),
+            ),
+            runSessionId = "child-1",
+            taskId = "task-write",
+            eventId = "evt-write",
+            nowMillis = 2L,
+        )
+        val writePlan = com.ai.assistance.quro.agent.runtime.ManualTaskLauncher.plan(
+            writable.task,
+            writable.grantEvent.payloadJson,
+        )
+        assertEquals(listOf("chapters/draft"), writePlan.writePaths)
+    }
 }

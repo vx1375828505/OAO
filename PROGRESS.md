@@ -1,5 +1,7 @@
 # 📌 项目进度 · PROGRESS
 
+> [T-layer-decouple] 任务卡收尾 · cursor/oao-phase2-decouple-a76c · 已并入 #75 已验证头 `18a49094`。手动派发原先只写入 pending 任务，子会话不会开工，重启也不会续跑。现在派发后按原 helper 门禁启动子会话，只读不带写目录，重启后续跑仍为 pending 的手动任务。本机不能编译，待 CI。
+
 > [T-layer-decouple] 第二阶段解耦 · cursor/oao-phase2-decouple-a76c · 基线 #74 `64d7b474`。消息映射改为只读 `ChatStoredMessage`，Room `MessageEntity` 只在宿主适配器里拷贝字段；标题分组清洗改走 `ChatPromptSafety`，`ChatSessionLifecycle` 不再调用 `ChatViewModel.promptSafe`。任务卡功能复核等 Gemini #75 交付后再做。本机不能编译，待 CI。草稿分支，未合并、未发版。
 
 > [T-layer-decouple] 分层解耦第五轮（最终收口） · cursor/oao-layer-decouple-a76c · 接在 PR #74 `c973653` 之后（#73 `0e61c820` 保留未动）。围绕 `ChatViewModel`（19309 行降至 17050 行）剩余横切耦合抽离四组独立模块与窄宿主接口：① `ChatToolExecutor`（728 行）+ `ChatToolHost`：接管内置工具分发、Shell 前置取消/bash 自愈/输出回调、`read_image` 视觉组描述与 `visionPlaceholderFor`、浏览器执行及 `memory_write`/`memory_get` 去重实现；② `ChatMessageEntityMapper`（316 行）：无状态抽离 `toChatMessages` 实体折叠映射、标签剥离、流式参数解析与友好工具标题；③ `SessionModelRouter`（433 行）+ `SessionModelRoutingHost`：抽离绑定恢复、分组与默认模型路由、`prepareEntryPick`/`commitEntryPick` 持久化、不可用成员诊断、回退链构筑与用户中途切模型保护；④ `ChatSessionLifecycle`（578 行：`DraftResourceMigrator`、`CompactMarkerRestorer`、`ChatSessionTitleHost`/`ChatSessionTitleRunner`）：抽离草稿资源迁移、Phase 2.5 压缩边界灰化及 v1→v2 自愈、标题生成候选行走与解析；⑤ `ChatViewModel` 通过 `init {}` 前置 `by lazy` 委托注入宿主，保留反射/Unsafe 兼容入口并清空冗余导包；⑥ 同步更新 23 个源码守卫单测指向新模块，并新增 `ChatPortsDecouplingTest`（609 行，覆盖实体映射、压缩自愈、标题解析、内存工具门禁与路由回退行为）。功能、权限、数据格式、包名与签名未动。本机不能编译，待 CI 验证；真机未测。草稿 PR #74，未合并、未发版。

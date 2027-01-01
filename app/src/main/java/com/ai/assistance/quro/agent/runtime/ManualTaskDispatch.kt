@@ -336,33 +336,33 @@ object ManualTaskDispatch {
         request: Request,
     ): Result<DispatchOutcome> {
         val dao = CollabFeed.dao(context)
-        val novelRepo = runCatching { NovelRepository.fromContext(context) }.getOrNull()
+        val novelRepo = NovelRepository.fromContext(context)
         val sourceSession = chatRepository.getSession(request.sourceSessionId)
             ?: return Result.failure(IllegalArgumentException("未找到当前主对话。"))
         val sourceWorkId = request.sourceWorkId
-            ?: runCatching { novelRepo?.findWorkBySession(sourceSession.id)?.id }.getOrNull()
+            ?: novelRepo.findWorkBySession(sourceSession.id)?.id
 
         val existingTarget = when (val t = request.target) {
             is TargetChoice.Existing -> chatRepository.getSession(t.sessionId)
             is TargetChoice.CreateNew -> null
         }
         val targetWorkId = existingTarget?.let { target ->
-            runCatching { novelRepo?.findWorkBySession(target.id)?.id }.getOrNull()
+            novelRepo.findWorkBySession(target.id)?.id
         }
         val targetIsGroupRoom = existingTarget != null && isGroupRoomAnchor(existingTarget.id)
 
-        val runningTasks = dao.runningTasks()
-        val grantEvents = if (runningTasks.isEmpty()) {
+        val activeTasks = dao.activeTasks()
+        val grantEvents = if (activeTasks.isEmpty()) {
             emptyList()
         } else {
-            dao.eventsOfType(TaskBoard.EVENT_GRANT, runningTasks.map { it.id })
+            dao.eventsOfType(TaskBoard.EVENT_GRANT, activeTasks.map { it.id })
         }
-        val cards = TaskBoard.cards(runningTasks, grantEvents)
+        val cards = TaskBoard.cards(activeTasks, grantEvents)
         val activeScopes = cards
             .filter { it.writePaths.isNotEmpty() }
             .map { card ->
                 val workId = card.parentSessionId?.let { pid ->
-                    runCatching { novelRepo?.findWorkBySession(pid)?.id }.getOrNull()
+                    novelRepo.findWorkBySession(pid)?.id
                 }
                 ActiveWriteScope(
                     taskId = card.taskId,
@@ -409,6 +409,18 @@ object ManualTaskDispatch {
         val records = buildRecords(validated = validated, runSessionId = runSessionId)
         dao.upsertTask(records.task)
         dao.insertEvent(records.grantEvent)
+        val started = ManualTaskLauncher.start(context, records.task.id)
+        if (started.isFailure) {
+            dao.closeInterruptedTask(
+                records.task.id,
+                "failed",
+                started.exceptionOrNull()?.message ?: "manual task failed to start",
+                System.currentTimeMillis(),
+            )
+            return Result.failure(
+                started.exceptionOrNull() ?: IllegalStateException("manual task failed to start"),
+            )
+        }
 
         return Result.success(
             DispatchOutcome(
