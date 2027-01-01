@@ -146,6 +146,8 @@ class ChatViewModel(
          *  in the tool schema (AgentTools.shellExecuteDefinition). */
         const val SHELL_TIMEOUT_MAX_SEC = 3600
         internal const val TAG = "ChatViewModel"
+        internal const val MANUAL_TASK_OCCUPIED_ERROR =
+            "当前子会话正在执行手动派发任务，请等待任务完成或取消后再操作。"
 
         // ── [T-android-compact-runaway] Compaction budgets ──────────────
         //
@@ -2360,6 +2362,10 @@ class ChatViewModel(
 
     /** Cancel an in-flight compaction. No-op when nothing is running. */
     fun cancelCompact() {
+        pendingCompactSendJob?.let {
+            pendingCompactSendJob = null
+            if (it.isActive) it.cancel(CancellationException("compact cancelled by user"))
+        }
         val job = compactJob ?: return
         if (!job.isActive) return
         AppLogger.info(TAG, "[Compact] cancelled by user")
@@ -2402,7 +2408,45 @@ class ChatViewModel(
     // streaming, hiding the Stop button while the new turn was live).
     @Volatile
     private var streamJob: Job? = null
+    @Volatile
+    private var cancelledStreamJob: Job? = null
+    @Volatile
+    private var pendingCompactSendJob: Job? = null
     private var currentProvider: LLMProvider? = null
+
+    internal val currentStreamJob: Job?
+        get() = streamJob
+
+    internal fun wasStreamJobCancelled(job: Job?): Boolean =
+        job != null && cancelledStreamJob === job
+
+    internal fun isManualTaskBusyOnSession(): Boolean =
+        _isStreaming.value ||
+            _isCompacting.value ||
+            _promptQueue.value.isNotEmpty() ||
+            pendingSendText != null ||
+            _showCompactBeforeSendPrompt.value ||
+            (pendingCompactSendJob?.isActive == true)
+
+    private fun isBlockedByManualTaskOccupancy(
+        manualTaskId: String? = null,
+        userAskAnswer: Boolean = false,
+    ): Boolean {
+        val ids = setOf(activeSessionId, sessionId, realSessionId)
+        return ids.any { sid ->
+            if (sid.isEmpty()) return@any false
+            val owner = com.ai.assistance.quro.agent.runtime.ManualTaskChildOccupancy.activeTaskId(sid)
+                ?: return@any false
+            val allowUserAsk = userAskAnswer &&
+                _isStreaming.value &&
+                helperConfig?.jobId == owner
+            com.ai.assistance.quro.agent.runtime.ManualTaskChildOccupancy.isBlockedExternalSend(
+                sessionId = sid,
+                manualTaskId = manualTaskId,
+                allowUserAskForActiveTask = allowUserAsk,
+            )
+        }
+    }
     private var currentModel: LLMModel? = null
 
     /**
@@ -4191,7 +4235,7 @@ class ChatViewModel(
         _slashMenuSelectedIndex.value = -1
 
         when (cmd.id) {
-            "compact" -> compactAll()
+            "compact" -> if (!isBlockedByManualTaskOccupancy()) compactAll()
             "memory" -> toggleMemoryEnabled()
             "thinking" -> toggleThinking()
             "clear" -> _clearChatConfirmRequested.value = true
@@ -4362,6 +4406,10 @@ class ChatViewModel(
      * the resulting summary text.
      */
     fun runCompactNow() {
+        if (isBlockedByManualTaskOccupancy()) {
+            _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return
+        }
         compactAll()
     }
 
@@ -4381,6 +4429,10 @@ class ChatViewModel(
      * back to compactAll() behaviour so the user's gesture isn't lost.
      */
     fun compactBefore(dbMessageId: String, includesBoundary: Boolean = false) {
+        if (isBlockedByManualTaskOccupancy()) {
+            _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return
+        }
         AppLogger.info(
             TAG,
             "[Compact] compactBefore() id=${dbMessageId.take(8)} includesBoundary=$includesBoundary " +
@@ -5007,6 +5059,10 @@ class ChatViewModel(
      * Mirrors iOS `revertCompact()`. Refuses to run mid-stream.
      */
     fun revertCompact() {
+        if (isBlockedByManualTaskOccupancy()) {
+            _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return
+        }
         if (_isStreaming.value) {
             appendSystemInfo("Cannot revert compact while a response is in progress.", "compact")
             return
@@ -5800,7 +5856,7 @@ class ChatViewModel(
      * `exhausted` boundaries and still allow the send. That gives the user
      * a signal to invoke `/compact` explicitly without blocking their turn.
      */
-    private fun checkContextBeforeSend(): PreSendContextAction {
+    private fun checkContextBeforeSend(forceHelper: Boolean = false): PreSendContextAction {
         // [T-ctx-measure-outbound] Judge the request about to go out, not the
         // provider's count for the previous one — which after a /compact or a
         // revert described a context that no longer exists.
@@ -5828,15 +5884,16 @@ class ChatViewModel(
             ContextPolicy.CheckResult.NEEDS_COMPACT -> {
                 // [T-subagent-auto-compact] 子代理背后没人点弹窗：不看全局开关，一律压缩再发
                 // （主人 12-09 拍板，见 SubAgentContextPolicy）。用户自己的会话行为不变。
+                val treatAsHelper = isHelper || forceHelper
                 if (com.ai.assistance.quro.agent.jobs.SubAgentContextPolicy.autoCompactBeforeSend(
                         autoCompactPref = com.ai.assistance.quro.data.AutoCompactPrefs.isEnabled(),
-                        isHelper = isHelper,
+                        isHelper = treatAsHelper,
                     )
                 ) {
                     AppLogger.info(
                         TAG,
                         "[Context] pre-send near capacity ($tokens / $window) — auto-compacting " +
-                            "(pref=${com.ai.assistance.quro.data.AutoCompactPrefs.isEnabled()}, helper=$isHelper)",
+                            "(pref=${com.ai.assistance.quro.data.AutoCompactPrefs.isEnabled()}, helper=$treatAsHelper)",
                     )
                     PreSendContextAction.COMPACT_THEN_SEND
                 } else {
@@ -5906,6 +5963,31 @@ class ChatViewModel(
     private val _showCompactBeforeSendPrompt = MutableStateFlow(false)
     val showCompactBeforeSendPrompt: StateFlow<Boolean> = _showCompactBeforeSendPrompt.asStateFlow()
 
+    internal enum class ManualTaskPrepareOutcome {
+        READY,
+        BUSY,
+        COMPACT_FAILED,
+    }
+
+    internal suspend fun prepareManualTaskBeforeStart(taskId: String): ManualTaskPrepareOutcome {
+        if (isBlockedByManualTaskOccupancy(manualTaskId = taskId)) return ManualTaskPrepareOutcome.BUSY
+        if (isManualTaskBusyOnSession()) return ManualTaskPrepareOutcome.BUSY
+        if (checkContextBeforeSend(forceHelper = true) != PreSendContextAction.COMPACT_THEN_SEND) {
+            return ManualTaskPrepareOutcome.READY
+        }
+        val compacted = try {
+            awaitCompaction()
+        } catch (ce: CancellationException) {
+            cancelCompact()
+            throw ce
+        }
+        return when {
+            !compacted -> ManualTaskPrepareOutcome.COMPACT_FAILED
+            isManualTaskBusyOnSession() -> ManualTaskPrepareOutcome.BUSY
+            else -> ManualTaskPrepareOutcome.READY
+        }
+    }
+
     /**
      * Dialog action: compact the history, then send what the user was holding.
      * [alsoEnableAutoCompact] backs iOS's one-tap opt-in button, which compacts
@@ -5914,6 +5996,7 @@ class ChatViewModel(
     fun compactAndSendPending(alsoEnableAutoCompact: Boolean = false) {
         if (alsoEnableAutoCompact) setAutoCompactEnabled(true)
         _showCompactBeforeSendPrompt.value = false
+        if (isBlockedByManualTaskOccupancy()) return
         val text = pendingSendText ?: return
         pendingSendText = null
         val prefill = pendingSendPrefill
@@ -5922,18 +6005,27 @@ class ChatViewModel(
         pendingSendHeadless = false
         val ownFiles = pendingSendAttachments
         pendingSendAttachments = emptyList()
-        viewModelScope.launch {
-            val ok = awaitCompaction()
-            if (!ok) {
-                AppLogger.warning(TAG, "[Context] pre-send compaction failed — sending anyway")
+        pendingCompactSendJob?.cancel()
+        pendingCompactSendJob = viewModelScope.launch {
+            try {
+                val ok = awaitCompaction()
+                if (!isActive || isBlockedByManualTaskOccupancy()) return@launch
+                if (!ok) {
+                    AppLogger.warning(TAG, "[Context] pre-send compaction failed — sending anyway")
+                }
+                sendMessage(text, skipContextCheck = true, headless = headless, prefill = prefill, headlessAttachments = ownFiles)
+            } finally {
+                if (pendingCompactSendJob === coroutineContext[Job]) {
+                    pendingCompactSendJob = null
+                }
             }
-            sendMessage(text, skipContextCheck = true, headless = headless, prefill = prefill, headlessAttachments = ownFiles)
         }
     }
 
     /** Dialog action: send without compacting. */
     fun sendPendingWithoutCompacting() {
         _showCompactBeforeSendPrompt.value = false
+        if (isBlockedByManualTaskOccupancy()) return
         val text = pendingSendText ?: return
         pendingSendText = null
         val prefill = pendingSendPrefill
@@ -5947,6 +6039,10 @@ class ChatViewModel(
 
     /** Dialog dismissed — restore the text to the composer so it isn't lost. */
     fun cancelCompactBeforeSend() {
+        pendingCompactSendJob?.let {
+            pendingCompactSendJob = null
+            if (it.isActive) it.cancel(CancellationException("compact before send cancelled"))
+        }
         _showCompactBeforeSendPrompt.value = false
         // Only the user's own text goes back into the composer.
         if (!pendingSendHeadless) pendingSendText?.let { _inputText.value = it }
@@ -7609,7 +7705,12 @@ class ChatViewModel(
             // to 18 children starting at once a sibling's insert evicted it:
             // the job then sat RUNNING forever and leaked its slot (Pixel 4a
             // load test, P1).
-            helperConfig?.jobId?.let { registry.job(it)?.isActive } == true
+            helperConfig?.jobId?.let { registry.job(it)?.isActive } == true ||
+            setOf(activeSessionId, sessionId, realSessionId)
+                .filter { it.isNotEmpty() }
+                .any { com.ai.assistance.quro.agent.runtime.ManualTaskChildOccupancy.isOccupied(it) } ||
+            _isCompacting.value ||
+            (pendingCompactSendJob?.isActive == true)
         return EvictionGuard.hasWorkInFlight(
             isStreaming = _isStreaming.value,
             streamJobActive = streamJob?.isActive == true,
@@ -7927,6 +8028,10 @@ class ChatViewModel(
                 "mutedSet=${com.ai.assistance.quro.agent.jobs.AgentJobRegistry.mutedSnapshot()} isStreaming=${_isStreaming.value} canResume=${_canResume.value}",
         )
         if (_isStreaming.value) return false
+        if (isBlockedByManualTaskOccupancy()) {
+            _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return false
+        }
         val messages = _messages.value
         val asstIdx = messages.indexOfFirst { it.id == assistantMessageId }
         if (asstIdx < 0) return false
@@ -8128,6 +8233,10 @@ class ChatViewModel(
      */
     fun retryFromMessage(messageId: String) {
         if (_isStreaming.value) return
+        if (isBlockedByManualTaskOccupancy()) {
+            _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return
+        }
         // [T-android-mute-reset-on-drain] Retry is new work, as on iOS.
         com.ai.assistance.quro.agent.jobs.AgentJobRegistry.clearDelegationMute(activeSessionId)
         _canResume.value = false
@@ -8733,6 +8842,7 @@ class ChatViewModel(
         // [T-p2-gentle-injection] Only a USER prompt owns the composer's staged
         // attachments. A programmatic prompt arriving while the user has files
         // staged must not walk off with them (and must not clear them below).
+        if (isBlockedByManualTaskOccupancy()) return
         val pendingAttachments = PromptAttachments.of(ownsComposer, ownAttachments, _attachments.value)
         if ((trimmed.isBlank() && pendingAttachments.isEmpty()) || !_isStreaming.value) return
         // [T-port-user-ask] A new message from the user while a question waits
@@ -9263,6 +9373,10 @@ class ChatViewModel(
     }
 
     fun sendMessage(text: String) {
+        if (isBlockedByManualTaskOccupancy()) {
+            _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return
+        }
         // [T-android-stop-sibling-subagent] New work in this session lifts the
         // stop: delegations from here on may drive the turn again.
         com.ai.assistance.quro.agent.jobs.AgentJobRegistry.clearDelegationMute(activeSessionId)
@@ -9313,6 +9427,9 @@ class ChatViewModel(
     ): SubmitOutcome =
         sendMessage(text, skipContextCheck = false, headless = true, prefill = prefill, headlessAttachments = attachments)
 
+    internal fun submitManualTaskPrompt(taskId: String, text: String): SubmitOutcome =
+        sendMessage(text, skipContextCheck = true, headless = true, manualTaskId = taskId)
+
     /**
      * @param skipContextCheck set by the pre-send context dialog's own actions,
      *   which have already made the compact decision. Without it the re-entrant
@@ -9329,7 +9446,12 @@ class ChatViewModel(
         userAskAnswer: Boolean = false,
         // [T-headless-own-attachments] A headless prompt's own files.
         headlessAttachments: List<InputAttachment> = emptyList(),
+        manualTaskId: String? = null,
     ): SubmitOutcome {
+        if (isBlockedByManualTaskOccupancy(manualTaskId = manualTaskId, userAskAnswer = userAskAnswer)) {
+            if (!headless) _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return SubmitOutcome.Rejected("manual_task_in_progress")
+        }
         // [T-android-mute-reset-on-drain] Headless submits (submitPrompt, a
         // scheduled fire into an idle chat) reach this funnel without the
         // public sendMessage, and are new work too.
@@ -9941,6 +10063,10 @@ class ChatViewModel(
      */
     fun retryLast() {
         if (_isStreaming.value) return
+        if (isBlockedByManualTaskOccupancy()) {
+            _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return
+        }
         // [T-android-mute-reset-on-drain] Retry is new work, as on iOS.
         com.ai.assistance.quro.agent.jobs.AgentJobRegistry.clearDelegationMute(activeSessionId)
         // T-streaming-side-channel: belt-and-suspenders flush in case any
@@ -16226,6 +16352,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
             com.ai.assistance.quro.agent.jobs.AgentJobRegistry.dropQueuedDelegations(activeSessionId, "user-stopped")
             com.ai.assistance.quro.agent.jobs.AgentJobRegistry.cancelAll(activeSessionId, "user-stopped")
         }
+        cancelledStreamJob = streamJob
         streamJob?.cancel()
         _isStreaming.value = false
         // T-streaming-side-channel: flush any in-flight delta back into the
@@ -16486,6 +16613,7 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
             kotlinx.coroutines.delay(200)
             if (_promptQueue.value.isEmpty()) return@launch
             if (_isStreaming.value) return@launch
+            if (isBlockedByManualTaskOccupancy()) return@launch
             // [T-android-compact-queued-drain] Defer while a compact is in
             // flight — draining would mutate agentHistory mid-marker-write.
             // Safe to just return: every SUCCESSFUL compact re-kicks this
@@ -16798,6 +16926,10 @@ Scheduled tasks: crontab / at / nohup loops will stop when the app is suspended,
      */
     fun resume() {
         if (_isStreaming.value || !_canResume.value) return
+        if (isBlockedByManualTaskOccupancy()) {
+            _error.value = MANUAL_TASK_OCCUPIED_ERROR
+            return
+        }
         // [T-android-mute-reset-on-drain] Resume is new work, as on iOS.
         com.ai.assistance.quro.agent.jobs.AgentJobRegistry.clearDelegationMute(activeSessionId)
         rebuildProviderIfEdited()

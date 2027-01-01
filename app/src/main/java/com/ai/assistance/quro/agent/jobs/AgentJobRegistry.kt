@@ -708,9 +708,26 @@ object AgentJobRegistry {
     /** A wait-mode helper converts to background when the user follows up. */
     fun setThen(jobId: String, then: AgentJobThen) { update(jobId) { it.copy(then = then) } }
 
+    /** Attach a cancellation hook while [jobId] is still PENDING or RUNNING. */
+    fun registerCancelHook(jobId: String, onCancel: () -> Unit) {
+        val cur = _jobs.value[jobId] ?: return
+        if (!cur.isActive) {
+            if (cur.state == AgentJobState.CANCELLED) runCatching { onCancel() }
+            return
+        }
+        cancelHooks[jobId] = onCancel
+        val after = _jobs.value[jobId]
+        if (after != null && after.state == AgentJobState.CANCELLED && cancelHooks.remove(jobId, onCancel)) {
+            runCatching { onCancel() }
+        }
+    }
+
     /** The producer has started the run in [sessionId]. [onCancel] stops it. */
     fun markRunning(jobId: String, sessionId: String?, onCancel: (() -> Unit)? = null) {
+        val cur = _jobs.value[jobId] ?: return
+        if (!cur.isActive) return
         val job = update(jobId) {
+            if (!it.isActive) return@update it
             it.copy(
                 state = AgentJobState.RUNNING,
                 startedAtMs = it.startedAtMs ?: System.currentTimeMillis(),
@@ -719,6 +736,7 @@ object AgentJobRegistry {
                 remaining = it.remaining?.let { r -> maxOf(0, r - 1) },
             )
         } ?: return
+        if (!job.isActive) return
         if (onCancel != null) cancelHooks[jobId] = onCancel
         // S1: the session that runs this job now carries its correlation, so a
         // delegation from inside the child inherits the same thread.

@@ -11,29 +11,60 @@ import com.ai.assistance.quro.agent.jobs.HelperConfig
 import com.ai.assistance.quro.agent.jobs.HelperModelTier
 import com.ai.assistance.quro.agent.jobs.HelperRunner
 import com.ai.assistance.quro.agent.runtime.AgentDirectory
+import com.ai.assistance.quro.agent.runtime.ManualTaskChildOccupancy
 import com.ai.assistance.quro.agent.runtime.ManualTaskLauncher
 import com.ai.assistance.quro.debug.HeadlessChatRunner
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 // Starts the child session for a manual dispatch. Lives in ui because it
-// creates the child ChatViewModel and applies the helper write gate.
+// acquires the child ChatViewModel and applies the helper write gate.
 object ManualTaskChildStarter {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val occupiedChildren = ConcurrentHashMap.newKeySet<String>()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     suspend fun start(context: Context, taskId: String): Result<Unit> = runCatching {
         val plan = withContext(Dispatchers.IO) { ManualTaskLauncher.loadPlan(context, taskId) }
-        withContext(Dispatchers.Main) { startOnMain(context.applicationContext, plan) }
-    }.onFailure {
+        val app = context.applicationContext
+        withContext(Dispatchers.Main.immediate) {
+            startPlanOnMain(
+                plan = plan,
+                hasOtherActiveTask = {
+                    withContext(Dispatchers.IO) {
+                        ManualTaskLauncher.childHasOtherActiveTask(app, plan.childSessionId, plan.taskId)
+                    }
+                },
+                resolveChildVm = {
+                    HeadlessChatRunner.viewModelFor(app, plan.childSessionId, ChatViewModelStore.PoolKind.CHILD)
+                },
+            )
+        }
+    }.onFailure { failure ->
+        val cancelled = failure is CancellationException ||
+            AgentJobRegistry.job(taskId)?.state == AgentJobState.CANCELLED
         withContext(Dispatchers.IO) {
-            ManualTaskLauncher.markFailed(context, taskId, it.message ?: "manual task failed to start")
+            if (cancelled) {
+                ManualTaskLauncher.markCancelled(
+                    context,
+                    taskId,
+                    failure.message ?: "manual task cancelled",
+                )
+            } else {
+                ManualTaskLauncher.markFailed(
+                    context,
+                    taskId,
+                    failure.message ?: "manual task failed to start",
+                )
+            }
         }
     }
 
@@ -47,90 +78,200 @@ object ManualTaskChildStarter {
         }
     }
 
-    private suspend fun startOnMain(context: Context, plan: ManualTaskLauncher.Plan) {
-        if (!occupiedChildren.add(plan.childSessionId)) {
+    internal suspend fun startPlanOnMain(
+        plan: ManualTaskLauncher.Plan,
+        hasOtherActiveTask: suspend () -> Boolean,
+        resolveChildVm: () -> ChatViewModel,
+        providerReadyTimeoutMs: Long = 5_000L,
+    ) {
+        if (!ManualTaskChildOccupancy.tryAcquire(plan.childSessionId, plan.taskId)) {
             error("子会话正在执行任务，不能重复派发。")
         }
         var started = false
         var registered = false
+        var helperConfigAssigned = false
+        var previousConfig: HelperConfig? = null
+        val childVmRef = java.util.concurrent.atomic.AtomicReference<ChatViewModel?>(null)
         val registry = AgentJobRegistry
-        try {
-            val otherBusy = withContext(Dispatchers.IO) {
-                ManualTaskLauncher.childHasOtherActiveTask(context, plan.childSessionId, plan.taskId)
-            }
-            if (otherBusy) error("子会话正在执行任务，不能重复派发。")
 
-            registry.register(
-                title = plan.title,
-                label = "手动派发",
-                origin = AgentJobOrigin.MANUAL,
-                trigger = AgentJobTrigger.Immediate,
-                target = AgentJobTarget.ChildOfCurrent(plan.parentSessionId, plan.taskId),
-                prompt = plan.prompt,
-                then = AgentJobThen.None,
-                runSessionId = plan.childSessionId,
-                id = plan.taskId,
-            )
-            registered = true
-            val childVm = HeadlessChatRunner.viewModelFor(
-                context,
-                plan.childSessionId,
-                ChatViewModelStore.PoolKind.CHILD,
-            )
-            if (childIsBusy(childVm)) error("子会话正在执行任务，不能重复派发。")
-            val previousConfig = childVm.helperConfig
-            childVm.helperConfig = HelperConfig(
-                parentSessionId = plan.parentSessionId,
-                parentToolUseId = plan.taskId,
-                jobId = plan.taskId,
-                maxTurns = HelperRunner.MAX_TURNS,
-                title = plan.title,
-                tierUsed = HelperModelTier.PRIMARY,
-                allowedWritePaths = plan.writePaths,
-                grantedTools = null,
-                depth = 1,
-            )
-            val ready = withTimeoutOrNull(5_000L) { childVm.activeEntryId.first { it != null } }
-            if (ready == null) {
-                childVm.helperConfig = previousConfig
-                error("child session could not resolve a provider")
-            }
-            if (childIsBusy(childVm)) {
-                childVm.helperConfig = previousConfig
-                error("子会话正在执行任务，不能重复派发。")
-            }
-            val queuedBefore = childVm.promptQueue.value.map { it.id }.toSet()
-            val outcome = childVm.submitPrompt(plan.prompt)
-            if (outcome !is ChatViewModel.SubmitOutcome.Sent) {
-                childVm.helperConfig = previousConfig
-                childVm.promptQueue.value
-                    .filter { it.id !in queuedBefore }
-                    .forEach { childVm.removeQueuedPrompt(it.id) }
-                error("child session did not start ($outcome)")
-            }
-            registry.markRunning(plan.taskId, plan.childSessionId) {
-                if (childVm.isStreaming.value) childVm.cancelStream()
-            }
-            started = true
-            scope.launch {
-                try {
-                    childVm.isStreaming.first { it }
-                    childVm.isStreaming.first { !it }
-                    val last = childVm.messages.value.lastOrNull { it.role == "assistant" }
-                    val state = if (last?.error != null) AgentJobState.FAILED else AgentJobState.DONE
-                    registry.finish(plan.taskId, state, last?.content)
-                } finally {
-                    occupiedChildren.remove(plan.childSessionId)
+        try {
+            coroutineScope {
+                val startupJob = coroutineContext[Job]
+                if (hasOtherActiveTask()) {
+                    error("子会话正在执行任务，不能重复派发。")
+                }
+
+                registry.register(
+                    title = plan.title,
+                    label = "手动派发",
+                    origin = AgentJobOrigin.MANUAL,
+                    trigger = AgentJobTrigger.Immediate,
+                    target = AgentJobTarget.ChildOfCurrent(plan.parentSessionId, plan.taskId),
+                    prompt = plan.prompt,
+                    then = AgentJobThen.None,
+                    runSessionId = plan.childSessionId,
+                    id = plan.taskId,
+                )
+                registered = true
+                registry.registerCancelHook(plan.taskId) {
+                    startupJob?.cancel(CancellationException("manual task cancelled"))
+                    childVmRef.get()?.let { vm ->
+                        scope.launch(Dispatchers.Main.immediate) {
+                            if (vm.isCompacting.value) vm.cancelCompact()
+                            if (vm.isStreaming.value) vm.cancelStream()
+                        }
+                    }
+                }
+
+                val vm = resolveChildVm()
+                childVmRef.set(vm)
+                if (childIsBusy(vm)) {
+                    error("子会话正在执行任务，不能重复派发。")
+                }
+
+                // Resolve provider readiness BEFORE applying helperConfig so normal messages cannot
+                // borrow manual-task permissions during setup, and failed starts leave helperConfig untouched.
+                val ready = withContext(Dispatchers.Default) {
+                    withTimeoutOrNull(providerReadyTimeoutMs) {
+                        vm.activeEntryId.first { it != null }
+                    }
+                }
+                ensureActive()
+                if (registry.job(plan.taskId)?.state == AgentJobState.CANCELLED) {
+                    throw CancellationException("manual task cancelled during startup")
+                }
+                if (ready == null) {
+                    error("child session could not resolve a provider")
+                }
+                if (childIsBusy(vm)) {
+                    error("子会话正在执行任务，不能重复派发。")
+                }
+
+                // Pre-send auto-compaction is awaited explicitly before setting helperConfig or submitting
+                // so a failed or cancelled compaction never leaves an orphaned delayed send behind.
+                when (vm.prepareManualTaskBeforeStart(plan.taskId)) {
+                    ChatViewModel.ManualTaskPrepareOutcome.READY -> Unit
+                    ChatViewModel.ManualTaskPrepareOutcome.BUSY ->
+                        error("子会话正在执行任务，不能重复派发。")
+                    ChatViewModel.ManualTaskPrepareOutcome.COMPACT_FAILED ->
+                        error("manual task pre-send compaction failed")
+                }
+
+                ensureActive()
+                if (registry.job(plan.taskId)?.state == AgentJobState.CANCELLED) {
+                    throw CancellationException("manual task cancelled before launch")
+                }
+                if (childIsBusy(vm)) {
+                    error("子会话正在执行任务，不能重复派发。")
+                }
+
+                // Atomic launch on Main: snapshot -> set helperConfig -> submit -> hook watcher.
+                previousConfig = vm.helperConfig?.takeIf { it.jobId != plan.taskId }
+                val messageCountBefore = vm.messages.value.size
+                val queuedBefore = vm.promptQueue.value.map { it.id }.toSet()
+                vm.helperConfig = HelperConfig(
+                    parentSessionId = plan.parentSessionId,
+                    parentToolUseId = plan.taskId,
+                    jobId = plan.taskId,
+                    maxTurns = HelperRunner.MAX_TURNS,
+                    title = plan.title,
+                    tierUsed = HelperModelTier.PRIMARY,
+                    allowedWritePaths = plan.writePaths,
+                    grantedTools = null,
+                    depth = 1,
+                )
+                helperConfigAssigned = true
+
+                val outcome = vm.submitManualTaskPrompt(plan.taskId, plan.prompt)
+                if (outcome !is ChatViewModel.SubmitOutcome.Sent) {
+                    vm.helperConfig = previousConfig
+                    helperConfigAssigned = false
+                    vm.promptQueue.value
+                        .filter { it.id !in queuedBefore }
+                        .forEach { vm.removeQueuedPrompt(it.id) }
+                    error("child session did not start ($outcome)")
+                }
+
+                val turnJob = vm.currentStreamJob
+                registry.markRunning(plan.taskId, plan.childSessionId) {
+                    scope.launch(Dispatchers.Main.immediate) {
+                        if (vm.isCompacting.value) vm.cancelCompact()
+                        if (vm.isStreaming.value) vm.cancelStream()
+                    }
+                }
+                if (registry.job(plan.taskId)?.state == AgentJobState.CANCELLED) {
+                    if (vm.isCompacting.value) vm.cancelCompact()
+                    if (vm.isStreaming.value) vm.cancelStream()
+                }
+
+                started = true
+                scope.launch(Dispatchers.Main.immediate) {
+                    try {
+                        turnJob?.join()
+                        if (vm.isStreaming.value) {
+                            vm.isStreaming.first { !it }
+                        }
+                        val cancelled = registry.job(plan.taskId)?.state == AgentJobState.CANCELLED ||
+                            vm.wasStreamJobCancelled(turnJob)
+                        val turnAssistant = vm.messages.value
+                            .drop(messageCountBefore)
+                            .lastOrNull { it.role == "assistant" }
+                        val failed = turnAssistant?.error != null ||
+                            (turnAssistant == null && !cancelled && vm.error.value != null)
+                        val state = when {
+                            cancelled -> AgentJobState.CANCELLED
+                            failed -> AgentJobState.FAILED
+                            else -> AgentJobState.DONE
+                        }
+                        withContext(NonCancellable) {
+                            vm.helperConfig = previousConfig
+                            registry.finish(
+                                plan.taskId,
+                                state,
+                                if (state == AgentJobState.CANCELLED) null else turnAssistant?.content,
+                            )
+                        }
+                    } catch (_: Throwable) {
+                        withContext(NonCancellable) {
+                            vm.helperConfig = previousConfig
+                            val cancelled = registry.job(plan.taskId)?.state == AgentJobState.CANCELLED ||
+                                vm.wasStreamJobCancelled(turnJob)
+                            registry.finish(
+                                plan.taskId,
+                                if (cancelled) AgentJobState.CANCELLED else AgentJobState.FAILED,
+                                null,
+                            )
+                        }
+                    } finally {
+                        ManualTaskChildOccupancy.release(plan.childSessionId, plan.taskId)
+                    }
                 }
             }
         } catch (failure: Throwable) {
-            if (registered) registry.finish(plan.taskId, AgentJobState.FAILED, null)
+            withContext(NonCancellable) {
+                if (helperConfigAssigned) {
+                    childVm?.helperConfig = previousConfig
+                }
+                if (registered) {
+                    val state = if (
+                        failure is CancellationException ||
+                        registry.job(plan.taskId)?.state == AgentJobState.CANCELLED
+                    ) {
+                        AgentJobState.CANCELLED
+                    } else {
+                        AgentJobState.FAILED
+                    }
+                    registry.finish(plan.taskId, state, null)
+                }
+            }
             throw failure
         } finally {
-            if (!started) occupiedChildren.remove(plan.childSessionId)
+            if (!started) {
+                ManualTaskChildOccupancy.release(plan.childSessionId, plan.taskId)
+            }
         }
     }
 
     private fun childIsBusy(childVm: ChatViewModel): Boolean =
-        childVm.isStreaming.value || childVm.promptQueue.value.isNotEmpty()
+        childVm.isManualTaskBusyOnSession()
 }
