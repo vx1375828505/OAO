@@ -142,7 +142,7 @@ jobs:
 
       # 风味为 github/store（dimension=distribution）：assembleDebug 自动构建两风味的 debug 变体
       - name: 构建 Debug APK（github + store 风味）
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug -Pminis.storeDev=true --stacktrace
 
       # [T-rootfs-assets] 沙箱件少一样，APK 照样能编出来，到手机上才发现 shell 全挂（议题 #34）。
       # 这里逐个 APK 核对，缺了直接红。
@@ -173,8 +173,8 @@ jobs:
 
       # 有风味后无 testDebugUnitTest，任务名须带风味名（旧 build.yml 在这里会红）
       # 单测源码已适配 Kotlin 2.1.20（similar/keySet -> 结构比较；internal 可见性修正），重新启用。
-      - name: 单元测试（github 风味）
-        run: ./gradlew :app:testGithubDebugUnitTest --stacktrace
+      - name: 单元测试（github + store 风味）
+        run: ./gradlew :app:testGithubDebugUnitTest :app:testStoreDebugUnitTest -Pminis.storeDev=true --stacktrace
 
       - name: 上传 Debug APK
         if: always()

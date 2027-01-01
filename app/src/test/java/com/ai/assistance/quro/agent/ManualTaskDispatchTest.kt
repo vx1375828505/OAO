@@ -44,6 +44,26 @@ class ManualTaskDispatchTest {
             activeRunningScopes = emptyList(),
         )
         assertTrue(res is ManualTaskDispatch.ValidationResult.Ok)
+        val busy = ManualTaskDispatch.validate(
+            request = ManualTaskDispatch.Request(
+                sourceSessionId = "main-1",
+                sourceWorkId = "work-a",
+                goal = "再派一次只读核对",
+                rawWritePaths = "",
+                target = ManualTaskDispatch.TargetChoice.Existing(child.id),
+                confirmedSingleTask = true,
+            ),
+            sourceIsGroupRoom = false,
+            existingTargetSession = child,
+            targetIsGroupRoom = false,
+            targetWorkId = "work-a",
+            activeRunningScopes = emptyList(),
+            busyChildSessionIds = setOf(child.id),
+        )
+        assertEquals(
+            ManualTaskDispatch.ErrorCode.TARGET_CHILD_BUSY,
+            (busy as ManualTaskDispatch.ValidationResult.Error).code,
+        )
         val validated = (res as ManualTaskDispatch.ValidationResult.Ok).validated
         assertTrue(validated.readOnly)
         assertTrue(validated.writePaths.isEmpty())
@@ -378,6 +398,12 @@ class ManualTaskDispatchTest {
         val pendingAt = starter.indexOf("ManualTaskLauncher.pendingIds")
         assertTrue(awaitAt >= 0)
         assertTrue(pendingAt > awaitAt)
+        val occupyAt = starter.indexOf("occupiedChildren.add")
+        val configAt = starter.indexOf("childVm.helperConfig = HelperConfig")
+        val submitAt = starter.indexOf("childVm.submitPrompt")
+        assertTrue(occupyAt >= 0 && configAt > occupyAt && submitAt > configAt)
+        assertTrue(starter.contains("removeQueuedPrompt"))
+        assertTrue(starter.contains("SubmitOutcome.Sent"))
         val directory = ProductionSources.read("agent/runtime/AgentDirectory.kt")
         assertTrue(directory.contains("coldStartFinished.complete(Unit)"))
         assertTrue(directory.contains("suspend fun awaitColdStartReconcile"))

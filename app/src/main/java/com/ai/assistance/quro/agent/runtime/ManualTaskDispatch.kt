@@ -63,6 +63,7 @@ object ManualTaskDispatch {
         TOO_MANY_WRITE_PATHS,
         INVALID_WRITE_PATH,
         PARALLEL_DRAFT_OVERLAP,
+        TARGET_CHILD_BUSY,
         TARGET_NOT_FOUND,
         TARGET_IS_SELF,
         TARGET_IS_GROUP_ROOM,
@@ -129,6 +130,7 @@ object ManualTaskDispatch {
         targetIsGroupRoom: Boolean,
         targetWorkId: String?,
         activeRunningScopes: List<ActiveWriteScope>,
+        busyChildSessionIds: Set<String> = emptySet(),
     ): ValidationResult {
         val sourceId = request.sourceSessionId.trim()
         if (sourceId.isEmpty()) {
@@ -202,6 +204,14 @@ object ManualTaskDispatch {
                 }
                 TargetChoice.Existing(targetId)
             }
+        }
+
+        val existingTargetId = (request.target as? TargetChoice.Existing)?.sessionId?.trim().orEmpty()
+        if (existingTargetId.isNotEmpty() && existingTargetId in busyChildSessionIds) {
+            return ValidationResult.Error(
+                ErrorCode.TARGET_CHILD_BUSY,
+                "所选子会话正在执行任务，请等它结束后再派发。",
+            )
         }
 
         if (normalizedPaths.isNotEmpty()) {
@@ -370,6 +380,7 @@ object ManualTaskDispatch {
                     workId = workId,
                 )
             }
+        val busyChildSessionIds = activeTasks.mapNotNull { it.runSessionId?.trim()?.ifEmpty { null } }.toSet()
 
         val validation = validate(
             request = request.copy(sourceWorkId = sourceWorkId),
@@ -378,6 +389,7 @@ object ManualTaskDispatch {
             targetIsGroupRoom = targetIsGroupRoom,
             targetWorkId = targetWorkId,
             activeRunningScopes = activeScopes,
+            busyChildSessionIds = busyChildSessionIds,
         )
         if (validation is ValidationResult.Error) {
             return Result.failure(IllegalArgumentException(validation.message))
