@@ -4,6 +4,7 @@ import com.ai.assistance.quro.data.model.SubAgentDefinition
 import com.ai.assistance.quro.logging.AppLogger
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArraySet
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +35,8 @@ object AgentDirectory {
     @Volatile private var dao: AgentRuntimeDao? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val residentSessions = CopyOnWriteArraySet<String>()
+    private val coldStartFinished = CompletableDeferred<Unit>()
+    @Volatile private var coldStartRequested = false
 
     fun install(dao: AgentRuntimeDao) {
         this.dao = dao
@@ -141,11 +144,31 @@ object AgentDirectory {
      * reconcile pair safe to run on every launch.
      */
     fun reconcileColdStart(now: Long = System.currentTimeMillis()) {
-        if (dao == null) return
-        scope.launch {
-            runCatching { reconcile(now) }
-                .onFailure { AppLogger.warning(TAG, "cold-start reconcile failed: ${it.message}") }
+        if (dao == null) {
+            coldStartFinished.complete(Unit)
+            return
         }
+        coldStartRequested = true
+        scope.launch {
+            try {
+                runCatching { reconcile(now) }
+                    .onFailure { AppLogger.warning(TAG, "cold-start reconcile failed: ${it.message}") }
+            } finally {
+                coldStartFinished.complete(Unit)
+            }
+        }
+    }
+
+    // Manual pending tasks must not be marked running until the previous
+    // process's running tasks have been closed. Otherwise cold-start reconcile
+    // can fail a task that this launch just resumed.
+    suspend fun awaitColdStartReconcile(now: Long = System.currentTimeMillis()) {
+        if (!coldStartRequested) {
+            if (dao != null) reconcile(now)
+            coldStartFinished.complete(Unit)
+            return
+        }
+        coldStartFinished.await()
     }
 
     internal suspend fun reconcile(now: Long): ReconcileReport {

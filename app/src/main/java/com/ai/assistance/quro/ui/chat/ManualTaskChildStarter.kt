@@ -10,6 +10,7 @@ import com.ai.assistance.quro.agent.jobs.AgentJobTrigger
 import com.ai.assistance.quro.agent.jobs.HelperConfig
 import com.ai.assistance.quro.agent.jobs.HelperModelTier
 import com.ai.assistance.quro.agent.jobs.HelperRunner
+import com.ai.assistance.quro.agent.runtime.AgentDirectory
 import com.ai.assistance.quro.agent.runtime.ManualTaskLauncher
 import com.ai.assistance.quro.debug.HeadlessChatRunner
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +38,7 @@ object ManualTaskChildStarter {
     fun resumePending(context: Context) {
         val app = context.applicationContext
         scope.launch(Dispatchers.IO) {
+            AgentDirectory.awaitColdStartReconcile()
             for (taskId in ManualTaskLauncher.pendingIds(app)) {
                 start(app, taskId)
             }

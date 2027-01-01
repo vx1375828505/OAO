@@ -1,5 +1,6 @@
 package com.ai.assistance.quro.agent
 
+import com.ai.assistance.quro.ProductionSources
 import com.ai.assistance.quro.agent.runtime.ManualTaskDispatch
 import com.ai.assistance.quro.agent.runtime.TaskBoard
 import com.ai.assistance.quro.data.db.ChatSessionEntity
@@ -368,5 +369,17 @@ class ManualTaskDispatchTest {
             writable.grantEvent.payloadJson,
         )
         assertEquals(listOf("chapters/draft"), writePlan.writePaths)
+    }
+
+    @Test
+    fun resumeWaitsUntilColdStartReconcileFinishes() {
+        val starter = ProductionSources.read("ui/chat/ManualTaskChildStarter.kt")
+        val awaitAt = starter.indexOf("AgentDirectory.awaitColdStartReconcile()")
+        val pendingAt = starter.indexOf("ManualTaskLauncher.pendingIds")
+        assertTrue(awaitAt >= 0)
+        assertTrue(pendingAt > awaitAt)
+        val directory = ProductionSources.read("agent/runtime/AgentDirectory.kt")
+        assertTrue(directory.contains("coldStartFinished.complete(Unit)"))
+        assertTrue(directory.contains("suspend fun awaitColdStartReconcile"))
     }
 }
