@@ -11,7 +11,6 @@ import com.ai.assistance.quro.agent.jobs.HelperConfig
 import com.ai.assistance.quro.agent.jobs.HelperModelTier
 import com.ai.assistance.quro.agent.jobs.HelperRunner
 import com.ai.assistance.quro.agent.runtime.AgentDirectory
-import com.ai.assistance.quro.agent.runtime.CollabFeed
 import com.ai.assistance.quro.agent.runtime.ManualTaskLauncher
 import com.ai.assistance.quro.debug.HeadlessChatRunner
 import java.util.concurrent.ConcurrentHashMap
@@ -57,9 +56,7 @@ object ManualTaskChildStarter {
         val registry = AgentJobRegistry
         try {
             val otherBusy = withContext(Dispatchers.IO) {
-                CollabFeed.dao(context).activeTasks().any { task ->
-                    task.runSessionId == plan.childSessionId && task.id != plan.taskId
-                }
+                ManualTaskLauncher.childHasOtherActiveTask(context, plan.childSessionId, plan.taskId)
             }
             if (otherBusy) error("子会话正在执行任务，不能重复派发。")
 
