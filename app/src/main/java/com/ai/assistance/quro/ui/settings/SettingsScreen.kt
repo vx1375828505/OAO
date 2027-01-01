@@ -1,8 +1,14 @@
 package com.ai.assistance.quro.ui.settings
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +72,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,8 +80,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -141,75 +150,120 @@ fun SettingsScreen(
     val context = LocalContext.current
     var showFeedbackSheet by remember { mutableStateOf(false) }
     val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
-    val sheetBackdrop = if (isDark) Color.Black.copy(alpha = 0.45f) else Color(0xFFDCDFE5)
     val sheetSurface = if (isDark) MaterialTheme.colorScheme.background else Color(0xFFF1F2F5)
     val roundBtnBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color.White
     val sheetShape = RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp)
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 140.dp.toPx() }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    val animatedOffsetPx by animateFloatAsState(
+        targetValue = dragOffsetPx,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        label = "settingsSheetDragOffset",
+    )
+    val effectiveOffsetPx = if (isDragging) dragOffsetPx else animatedOffsetPx
+    val scrimFraction = (1f - (effectiveOffsetPx / (dismissThresholdPx * 3f)).coerceIn(0f, 0.7f))
+    val sheetScrim = Color.Black.copy(alpha = (if (isDark) 0.56f else 0.34f) * scrimFraction)
+    val dragState = rememberDraggableState { delta ->
+        dragOffsetPx = (dragOffsetPx + delta).coerceAtLeast(0f)
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(sheetBackdrop)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(top = 12.dp),
+            .background(sheetScrim),
     ) {
+        // Transparent scrim tap area above the sheet to dismiss directly back to chat.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onBack,
+                ),
+        )
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 28.dp)
+                .graphicsLayer { translationY = effectiveOffsetPx },
             shape = sheetShape,
             color = sheetSurface,
             tonalElevation = 0.dp,
-            shadowElevation = if (isDark) 0.dp else 4.dp,
+            shadowElevation = if (isDark) 0.dp else 10.dp,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Sheet grabber bar
-                Box(
+                // Draggable grabber + 48dp header zone supports swipe-down to dismiss.
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 4.dp),
-                    contentAlignment = Alignment.Center,
+                        .draggable(
+                            orientation = Orientation.Vertical,
+                            state = dragState,
+                            onDragStarted = { isDragging = true },
+                            onDragStopped = { velocity ->
+                                isDragging = false
+                                if (dragOffsetPx >= dismissThresholdPx || velocity > 1200f) {
+                                    onBack()
+                                } else {
+                                    dragOffsetPx = 0f
+                                }
+                            },
+                        ),
                 ) {
+                    // Sheet grabber bar
                     Box(
                         modifier = Modifier
-                            .size(width = 36.dp, height = 4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (isDark) Color(0xFF52565E) else Color(0xFFC7C9CD)),
-                    )
-                }
-                // 48dp rounded-sheet header with title + circular close button
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_title),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Surface(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onBack),
-                        shape = CircleShape,
-                        color = roundBtnBg,
-                        border = BorderStroke(
-                            0.5.dp,
-                            if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                            else Color(0xFFE1E4E8),
-                        ),
+                            .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = 4.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = stringResource(R.string.settings_back),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
+                        Box(
+                            modifier = Modifier
+                                .size(width = 36.dp, height = 4.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (isDark) Color(0xFF52565E) else Color(0xFFC7C9CD)),
+                        )
+                    }
+                    // 48dp rounded-sheet header with title + circular close button
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_title),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onBack),
+                            shape = CircleShape,
+                            color = roundBtnBg,
+                            border = BorderStroke(
+                                0.5.dp,
+                                if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                                else Color(0xFFE1E4E8),
+                            ),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = stringResource(R.string.settings_back),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }

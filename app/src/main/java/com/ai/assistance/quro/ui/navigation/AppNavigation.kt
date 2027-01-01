@@ -311,7 +311,7 @@ fun AppNavigation(
                 // land in a hidden agent child session.
                 val latest = chatRepository.listSessions().firstOrNull { !it.isChild }
                     ?: run {
-                        if (phoneHome) PhoneHome.resolve(null, openDrawer = true)
+                        if (phoneHome) PhoneHome.resolve(null, openDrawer = false)
                         return@LaunchedEffect
                     }
                 val fresh = System.currentTimeMillis() - latest.updatedAt < autoThresholdMs
@@ -336,10 +336,9 @@ fun AppNavigation(
             }
         }
         if (phoneHome) {
-            // [T-phone-home] Hand the choice to the home shell; "Home" (no
-            // target) = a new chat with the drawer open, so the list and the
-            // first-run steps are still the first thing seen.
-            PhoneHome.resolve(PhoneHome.sessionIdOfRoute(target), openDrawer = target == null)
+            // [T-phone-home] Hand the choice to the home shell; keep the drawer
+            // closed on cold start so the user lands directly on the workspace.
+            PhoneHome.resolve(PhoneHome.sessionIdOfRoute(target), openDrawer = false)
         } else if (target != null) {
             // T314: navigate directly without the safeNavigate guard.
             // safeNavigate exists to defang back-then-tap-settings races
@@ -520,7 +519,15 @@ fun AppNavigation(
             )
         }
 
-        composable(Routes.SETTINGS) {
+        dialog(
+            route = Routes.SETTINGS,
+            dialogProperties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+                dismissOnBackPress = true,
+                dismissOnClickOutside = false,
+            ),
+        ) {
             SettingsScreen(
                 onBack = { navController.safePopBackStack() },
                 onProvidersClick = { navController.safeNavigate(Routes.PROVIDER_LIST) },
