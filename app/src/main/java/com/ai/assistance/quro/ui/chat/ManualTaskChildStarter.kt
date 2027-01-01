@@ -250,7 +250,7 @@ object ManualTaskChildStarter {
         } catch (failure: Throwable) {
             withContext(NonCancellable) {
                 if (helperConfigAssigned) {
-                    childVm?.helperConfig = previousConfig
+                    childVmRef.get()?.helperConfig = previousConfig
                 }
                 if (registered) {
                     val state = if (

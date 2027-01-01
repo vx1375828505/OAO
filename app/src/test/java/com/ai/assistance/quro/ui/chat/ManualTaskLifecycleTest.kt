@@ -2,14 +2,8 @@ package com.ai.assistance.quro.ui.chat
 
 import android.os.Looper
 import com.ai.assistance.quro.MinisApp
-import com.ai.assistance.quro.agent.jobs.AgentJobOrigin
 import com.ai.assistance.quro.agent.jobs.AgentJobRegistry
 import com.ai.assistance.quro.agent.jobs.AgentJobState
-import com.ai.assistance.quro.agent.jobs.AgentJobTarget
-import com.ai.assistance.quro.agent.jobs.AgentJobThen
-import com.ai.assistance.quro.agent.jobs.AgentJobTrigger
-import com.ai.assistance.quro.agent.jobs.HelperConfig
-import com.ai.assistance.quro.agent.jobs.HelperModelTier
 import com.ai.assistance.quro.agent.runtime.AgentDirectory
 import com.ai.assistance.quro.agent.runtime.AgentTaskEntity
 import com.ai.assistance.quro.agent.runtime.CollabFeed
@@ -40,7 +34,6 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -313,7 +306,7 @@ class ManualTaskLifecycleTest {
         awaitUntil("Task 1 completed") {
             r1.isCompleted && AgentJobRegistry.job(d1.taskId)?.state == AgentJobState.DONE
         }
-        assertTrue(r1.getCompleted().isSuccess)
+        assertTrue(runBlocking { r1.await() }.isSuccess)
         assertEquals("Only Task 1 should hit provider", 1, bodies.size)
         assertTrue(bodies.single().contains("TASK_ONE_GOAL"))
         assertFalse(ManualTaskChildOccupancy.isOccupied(childId))
@@ -374,7 +367,7 @@ class ManualTaskLifecycleTest {
         awaitUntil("task finishes after provider becomes ready") {
             startResult.isCompleted && AgentJobRegistry.job(outcome.taskId)?.state == AgentJobState.DONE
         }
-        assertTrue(startResult.getCompleted().isSuccess)
+        assertTrue(runBlocking { startResult.await() }.isSuccess)
         assertEquals(1, bodies.size)
         assertTrue(bodies.single().contains("DELAYED_PROVIDER_TASK"))
         assertNull("helperConfig must restore after completion", childVm.helperConfig)
@@ -442,7 +435,7 @@ class ManualTaskLifecycleTest {
         }
 
         awaitUntil("manual task fails due to pre-send compaction error") { result.isCompleted }
-        assertTrue("Task must fail when pre-send compaction fails", result.getCompleted().isFailure)
+        assertTrue("Task must fail when pre-send compaction fails", runBlocking { result.await() }.isFailure)
 
         // Pump main looper extra cycles to ensure no orphaned compactAndSendPending coroutine fires afterwards.
         pumpMainLooper(300)
@@ -536,7 +529,7 @@ class ManualTaskLifecycleTest {
         awaitUntil("compacted manual task reaches DONE") {
             result.isCompleted && AgentJobRegistry.job(outcome.taskId)?.state == AgentJobState.DONE
         }
-        assertTrue(result.getCompleted().isSuccess)
+        assertTrue(runBlocking { result.await() }.isSuccess)
         assertTrue("Expected compact + task prompt calls, got ${bodies.size}", bodies.size >= 2)
         assertFalse(bodies.first().contains("COMPACT_SUCCESS_GOAL"))
         assertTrue(bodies.last().contains("COMPACT_SUCCESS_GOAL"))
