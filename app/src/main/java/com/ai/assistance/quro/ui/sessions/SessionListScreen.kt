@@ -883,22 +883,30 @@ fun SessionListScreen(
     val pinnedFirst = groupedSessions.firstOrNull()?.first == DatePeriod.PINNED
     val leadingDateGroups = if (pinnedFirst) groupedSessions.take(1) else emptyList()
     val trailingDateGroups = if (pinnedFirst) groupedSessions.drop(1) else groupedSessions
-    val folderHeaderIndices = remember(leadingDateGroups, folderBlocks, showTree, treeIndex, expandedTreeParents) {
+    val folderHeaderIndices = remember(leadingDateGroups, folderBlocks, showTree, treeIndex, expandedTreeParents, reviewMarkers) {
         buildMap {
             var idx = 0
+            val searching = !showTree
             leadingDateGroups.forEach { (_, rows) ->
                 idx += 1 + rows.size
-                // [T-session-tree] + each pinned chat's sub-agent rows.
-                if (showTree) {
-                    idx += rows.sumOf { SessionTreeModel.extraRowCount(it.id, treeIndex, it.id in expandedTreeParents) }
+                // [T-session-tree] + each pinned chat's visible sub-agent rows.
+                idx += rows.sumOf { row ->
+                    if (SessionReviewMarkers.shouldShowTreeRows(row.id, treeIndex, reviewMarkers, isSearching = searching, inFolder = false)) {
+                        SessionTreeModel.extraRowCount(row.id, treeIndex, row.id in expandedTreeParents)
+                    } else 0
                 }
             }
             if (folderBlocks.isNotEmpty()) {
                 idx += 1 // the "分组" section header item
                 folderBlocks.forEach { b ->
                     put(b.folder.id, idx)
+                    val memberTreeRows = b.ids.sumOf { id ->
+                        if (SessionReviewMarkers.shouldShowTreeRows(id, treeIndex, reviewMarkers, isSearching = searching, inFolder = true)) {
+                            SessionTreeModel.extraRowCount(id, treeIndex, id in expandedTreeParents)
+                        } else 0
+                    }
                     // [T-folder-pages] + the "Show N more" row while members are hidden.
-                    idx += 1 + b.ids.size + (if (b.hiddenCount > 0) 1 else 0)
+                    idx += 1 + b.ids.size + memberTreeRows + (if (b.hiddenCount > 0) 1 else 0)
                 }
             }
         }
@@ -1443,8 +1451,17 @@ fun SessionListScreen(
                                 }
                             }
                             // [T-session-tree] Summary row + sub-agent rows
-                            // under a top-level chat. Not inside groups (v1).
-                            if (!inFolder && showTree) {
+                            // under a top-level chat, including inside folders/groups
+                            // and during search whenever descendants have pending reviews/decisions.
+                            if (
+                                SessionReviewMarkers.shouldShowTreeRows(
+                                    parentId = session.id,
+                                    index = treeIndex,
+                                    markers = reviewMarkers,
+                                    isSearching = !showTree,
+                                    inFolder = inFolder,
+                                )
+                            ) {
                                 sessionTreeRows(
                                     parent = session,
                                     index = treeIndex,
