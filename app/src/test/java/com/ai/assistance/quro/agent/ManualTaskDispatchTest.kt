@@ -399,7 +399,7 @@ class ManualTaskDispatchTest {
         assertTrue(awaitAt >= 0)
         assertTrue(pendingAt > awaitAt)
         val occupyAt = starter.indexOf("ManualTaskChildOccupancy.tryAcquire")
-        val readyAt = starter.indexOf("vm.activeEntryId.first")
+        val readyAt = starter.indexOf("combine(vm.activeEntryId, vm.sessionLoadedState)")
         val prepareAt = starter.indexOf("vm.prepareManualTaskBeforeStart")
         val configAt = starter.indexOf("vm.helperConfig = HelperConfig")
         val submitAt = starter.indexOf("vm.submitManualTaskPrompt")

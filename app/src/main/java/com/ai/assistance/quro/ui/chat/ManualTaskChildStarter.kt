@@ -22,6 +22,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 // acquires the child ChatViewModel and applies the helper write gate.
 object ManualTaskChildStarter {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal var childVmResolverForTest: ((Context, String) -> ChatViewModel)? = null
 
     suspend fun start(context: Context, taskId: String): Result<Unit> = runCatching {
         val plan = withContext(Dispatchers.IO) { ManualTaskLauncher.loadPlan(context, taskId) }
@@ -44,7 +46,8 @@ object ManualTaskChildStarter {
                     }
                 },
                 resolveChildVm = {
-                    HeadlessChatRunner.viewModelFor(app, plan.childSessionId, ChatViewModelStore.PoolKind.CHILD)
+                    childVmResolverForTest?.invoke(app, plan.childSessionId)
+                        ?: HeadlessChatRunner.viewModelFor(app, plan.childSessionId, ChatViewModelStore.PoolKind.CHILD)
                 },
             )
         }
@@ -129,11 +132,13 @@ object ManualTaskChildStarter {
                     error("子会话正在执行任务，不能重复派发。")
                 }
 
-                // Resolve provider readiness BEFORE applying helperConfig so normal messages cannot
-                // borrow manual-task permissions during setup, and failed starts leave helperConfig untouched.
+                // Resolve provider readiness and initial history load BEFORE applying helperConfig so normal messages
+                // cannot borrow manual-task permissions, and context measurement sees loaded DB history.
                 val ready = withContext(Dispatchers.Default) {
                     withTimeoutOrNull(providerReadyTimeoutMs) {
-                        vm.activeEntryId.first { it != null }
+                        combine(vm.activeEntryId, vm.sessionLoadedState) { entryId, loaded ->
+                            entryId != null && loaded
+                        }.first { it }
                     }
                 }
                 ensureActive()
