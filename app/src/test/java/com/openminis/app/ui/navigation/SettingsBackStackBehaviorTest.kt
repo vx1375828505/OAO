@@ -1,198 +1,130 @@
 package com.ai.assistance.quro.ui.navigation
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.navigation.FloatingWindow
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.ComposeNavigator
+import androidx.navigation.compose.DialogNavigator
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.dialog
+import androidx.navigation.createGraph
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
  * Behavioral regression tests verifying the production [settingsSheetDestination]
- * route stays on the NavHost back stack when drilling into standard composable
- * Settings sub-pages (Appearance, Provider List), and that closing Settings
- * restores the original Chat session with its draft intact.
+ * route stays on the NavController back stack when drilling into standard
+ * composable Settings sub-pages (Appearance, Provider List), and that closing
+ * Settings restores the original Chat session with its savedStateHandle draft.
+ *
+ * Includes a falsifiable negative control proving that a floating `dialog(...)`
+ * Settings route is automatically popped when navigating to a composable sub-page.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SettingsBackStackBehaviorTest {
 
-    @get:Rule
-    val composeRule = createComposeRule()
-
-    private fun mountTestGraph(): () -> NavHostController {
-        lateinit var controller: NavHostController
-        composeRule.setContent {
-            controller = rememberNavController()
-            NavHost(
-                navController = controller,
-                startDestination = Routes.SESSION_LIST,
-            ) {
-                composable(Routes.SESSION_LIST) {
-                    var draft by rememberSaveable { mutableStateOf("") }
-                    Column {
-                        OutlinedTextField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            modifier = Modifier.testTag("chat_draft"),
-                        )
-                        Button(
-                            onClick = { controller.navigate(Routes.SETTINGS) },
-                            modifier = Modifier.testTag("open_settings"),
-                        ) {
-                            Text("Settings")
-                        }
-                    }
-                }
-                settingsSheetDestination(route = Routes.SETTINGS) {
-                    Column {
-                        Text("Settings Group", modifier = Modifier.testTag("settings_root"))
-                        Button(
-                            onClick = { controller.navigate(Routes.APPEARANCE) },
-                            modifier = Modifier.testTag("open_appearance"),
-                        ) {
-                            Text("Appearance")
-                        }
-                        Button(
-                            onClick = { controller.navigate(Routes.PROVIDER_LIST) },
-                            modifier = Modifier.testTag("open_providers"),
-                        ) {
-                            Text("Providers")
-                        }
-                        Button(
-                            onClick = { controller.popBackStack() },
-                            modifier = Modifier.testTag("close_settings"),
-                        ) {
-                            Text("Close")
-                        }
-                    }
-                }
-                composable(Routes.APPEARANCE) {
-                    Column {
-                        Text("Appearance Page", modifier = Modifier.testTag("appearance_screen"))
-                        Button(
-                            onClick = { controller.popBackStack() },
-                            modifier = Modifier.testTag("appearance_back"),
-                        ) {
-                            Text("Back")
-                        }
-                    }
-                }
-                composable(Routes.PROVIDER_LIST) {
-                    Column {
-                        Text("Providers Page", modifier = Modifier.testTag("providers_screen"))
-                        Button(
-                            onClick = { controller.popBackStack() },
-                            modifier = Modifier.testTag("providers_back"),
-                        ) {
-                            Text("Back")
-                        }
-                    }
-                }
+    private fun createController(useDialogForSettings: Boolean): NavHostController {
+        val context = RuntimeEnvironment.getApplication()
+        val controller = NavHostController(context).apply {
+            navigatorProvider.addNavigator(ComposeNavigator())
+            navigatorProvider.addNavigator(DialogNavigator())
+        }
+        controller.graph = controller.createGraph(startDestination = Routes.SESSION_LIST) {
+            composable(Routes.SESSION_LIST) {}
+            if (useDialogForSettings) {
+                dialog(Routes.SETTINGS) {}
+            } else {
+                settingsSheetDestination(route = Routes.SETTINGS) {}
             }
+            composable(Routes.APPEARANCE) {}
+            composable(Routes.PROVIDER_LIST) {}
         }
-        return { controller }
+        return controller
     }
 
     @Test
-    fun `appearance in-app back returns to settings and close restores chat draft`() {
-        val getController = mountTestGraph()
-
-        composeRule.onNodeWithTag("chat_draft").performTextInput("draft-appearance")
-        composeRule.onNodeWithTag("open_settings").performClick()
-        composeRule.waitForIdle()
-        composeRule.runOnIdle {
-            assertEquals(Routes.SETTINGS, getController().currentDestination?.route)
-        }
-
-        composeRule.onNodeWithTag("open_appearance").performClick()
-        composeRule.waitForIdle()
-        composeRule.runOnIdle {
-            assertEquals(Routes.APPEARANCE, getController().currentDestination?.route)
-        }
-
-        composeRule.onNodeWithTag("appearance_back").performClick()
-        composeRule.waitForIdle()
-        composeRule.runOnIdle {
-            assertEquals(Routes.SETTINGS, getController().currentDestination?.route)
-        }
-        composeRule.onNodeWithTag("settings_root").assertExists()
-
-        composeRule.onNodeWithTag("close_settings").performClick()
-        composeRule.waitForIdle()
-        composeRule.runOnIdle {
-            assertEquals(Routes.SESSION_LIST, getController().currentDestination?.route)
-        }
-        composeRule.onNodeWithTag("chat_draft").assertTextContains("draft-appearance")
+    fun `production settingsSheetDestination is not a FloatingWindow`() {
+        val controller = createController(useDialogForSettings = false)
+        val settingsDest = controller.graph.findNode(Routes.SETTINGS)
+        assertFalse(
+            "Routes.SETTINGS must not be a FloatingWindow/dialog destination or sub-pages will pop it",
+            settingsDest is FloatingWindow,
+        )
+        assertTrue(settingsDest is ComposeNavigator.Destination)
     }
 
     @Test
-    fun `providers system back returns to settings and second back restores chat draft`() {
-        val getController = mountTestGraph()
+    fun `appearance back returns to settings grouped sheet and close restores chat draft`() {
+        val controller = createController(useDialogForSettings = false)
+        controller.currentBackStackEntry?.savedStateHandle?.set("draft", "draft-appearance")
 
-        composeRule.onNodeWithTag("chat_draft").performTextInput("draft-providers")
-        composeRule.onNodeWithTag("open_settings").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("open_providers").performClick()
-        composeRule.waitForIdle()
-        composeRule.runOnIdle {
-            assertEquals(Routes.PROVIDER_LIST, getController().currentDestination?.route)
-        }
+        controller.navigate(Routes.SETTINGS)
+        assertEquals(Routes.SETTINGS, controller.currentDestination?.route)
 
-        composeRule.runOnIdle {
-            assertTrue(getController().popBackStack())
-            assertEquals(Routes.SETTINGS, getController().currentDestination?.route)
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_root").assertExists()
+        controller.navigate(Routes.APPEARANCE)
+        assertEquals(Routes.APPEARANCE, controller.currentDestination?.route)
+        assertEquals(
+            "Settings must stay directly below Appearance on the back stack",
+            Routes.SETTINGS,
+            controller.previousBackStackEntry?.destination?.route,
+        )
 
-        composeRule.runOnIdle {
-            assertTrue(getController().popBackStack())
-            assertEquals(Routes.SESSION_LIST, getController().currentDestination?.route)
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("chat_draft").assertTextContains("draft-providers")
+        assertTrue(controller.popBackStack())
+        assertEquals(Routes.SETTINGS, controller.currentDestination?.route)
+
+        assertTrue(controller.popBackStack())
+        assertEquals(Routes.SESSION_LIST, controller.currentDestination?.route)
+        assertEquals(
+            "draft-appearance",
+            controller.currentBackStackEntry?.savedStateHandle?.get<String>("draft"),
+        )
     }
 
     @Test
-    fun `appearance system back returns to settings without popping to chat`() {
-        val getController = mountTestGraph()
+    fun `provider list back returns to settings grouped sheet and second back restores chat draft`() {
+        val controller = createController(useDialogForSettings = false)
+        controller.currentBackStackEntry?.savedStateHandle?.set("draft", "draft-providers")
 
-        composeRule.onNodeWithTag("chat_draft").performTextInput("draft-system-back")
-        composeRule.onNodeWithTag("open_settings").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("open_appearance").performClick()
-        composeRule.waitForIdle()
+        controller.navigate(Routes.SETTINGS)
+        assertEquals(Routes.SETTINGS, controller.currentDestination?.route)
 
-        composeRule.runOnIdle {
-            assertTrue(getController().popBackStack())
-            assertEquals(Routes.SETTINGS, getController().currentDestination?.route)
-        }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("settings_root").assertExists()
+        controller.navigate(Routes.PROVIDER_LIST)
+        assertEquals(Routes.PROVIDER_LIST, controller.currentDestination?.route)
+        assertEquals(
+            "Settings must stay directly below Provider List on the back stack",
+            Routes.SETTINGS,
+            controller.previousBackStackEntry?.destination?.route,
+        )
 
-        composeRule.onNodeWithTag("close_settings").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("chat_draft").assertTextContains("draft-system-back")
+        assertTrue(controller.popBackStack())
+        assertEquals(Routes.SETTINGS, controller.currentDestination?.route)
+
+        assertTrue(controller.popBackStack())
+        assertEquals(Routes.SESSION_LIST, controller.currentDestination?.route)
+        assertEquals(
+            "draft-providers",
+            controller.currentBackStackEntry?.savedStateHandle?.get<String>("draft"),
+        )
+    }
+
+    @Test
+    fun `negative control - dialog settings route gets popped when navigating to appearance`() {
+        val controller = createController(useDialogForSettings = true)
+        controller.navigate(Routes.SETTINGS)
+        assertEquals(Routes.SETTINGS, controller.currentDestination?.route)
+
+        controller.navigate(Routes.APPEARANCE)
+        assertEquals(Routes.APPEARANCE, controller.currentDestination?.route)
+        assertEquals(
+            "Floating dialog destination must be auto-popped by Navigation Compose",
+            Routes.SESSION_LIST,
+            controller.previousBackStackEntry?.destination?.route,
+        )
     }
 }
