@@ -1,5 +1,6 @@
 package com.ai.assistance.quro.ui.navigation
 
+import androidx.lifecycle.ViewModelStore
 import androidx.navigation.FloatingWindow
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
@@ -32,6 +33,7 @@ class SettingsBackStackBehaviorTest {
     private fun createController(useDialogForSettings: Boolean): NavHostController {
         val context = RuntimeEnvironment.getApplication()
         val controller = NavHostController(context).apply {
+            setViewModelStore(ViewModelStore())
             navigatorProvider.addNavigator(ComposeNavigator())
             navigatorProvider.addNavigator(DialogNavigator())
         }
