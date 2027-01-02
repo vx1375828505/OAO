@@ -1655,6 +1655,10 @@
     <string name="mount_all_files_access_required">未授予「所有文件访问权限」</string>
     <string name="mount_all_files_access_required_desc">未开启时，shell 只能看到本应用创建的文件——其他应用（如 Obsidian）写入的文件会被隐藏。点此前往系统设置授权。</string>
     <string name="mount_detail_title">编辑挂载</string>
+    <string name="mount_detail_write_permission_required">Android 尚未授权文件访问。请授权后返回本页，自动重新检测文件夹。</string>
+    <string name="mount_detail_write_blocked">系统仍拒绝写入此文件夹。请检查目录位置或权限后重新检测。</string>
+    <string name="mount_detail_grant_access">授权文件访问</string>
+    <string name="mount_detail_retry_write">重新检测写入</string>
     <string name="mount_detail_browse_files">浏览文件</string>
     <string name="mount_detail_browse_files_toast">在聊天中通过 @ 提及访问此挂载。</string>
     <string name="mount_detail_name_invalid">挂载名称不能为空，不能包含 \'/\'，也不能是 \'.\' 或 \'..\'</string>

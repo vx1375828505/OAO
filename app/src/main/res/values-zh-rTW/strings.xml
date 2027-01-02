@@ -1645,6 +1645,10 @@
     <string name="mount_all_files_access_required">未授予「所有檔案存取權限」</string>
     <string name="mount_all_files_access_required_desc">未開啟時，shell 只能看到本應用程式建立的檔案——其他應用程式（如 Obsidian）寫入的檔案會被隱藏。點此前往系統設定授權。</string>
     <string name="mount_detail_title">編輯掛載</string>
+    <string name="mount_detail_write_permission_required">Android 尚未授權檔案存取。請授權後返回本頁，自動重新偵測資料夾。</string>
+    <string name="mount_detail_write_blocked">系統仍拒絕寫入此資料夾。請檢查目錄位置或權限後重新偵測。</string>
+    <string name="mount_detail_grant_access">授權檔案存取</string>
+    <string name="mount_detail_retry_write">重新偵測寫入</string>
     <string name="mount_detail_browse_files">瀏覽檔案</string>
     <string name="mount_detail_browse_files_toast">在聊天中以 @ 提及存取此掛載。</string>
     <string name="mount_detail_name_invalid">掛載名稱不可為空、不可含 \'/\'，也不可為 \'.\' 或 \'..\'</string>
