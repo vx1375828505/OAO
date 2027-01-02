@@ -6152,11 +6152,7 @@ fun ChatScreen(
                 // from the backdrop by a symmetric soft shadow painted by hand
                 // (Android's Modifier.shadow only casts downward).
                 // [T-ui-rework] Phone home uses the tighter Codex Host panel radius and a hairline.
-                val composerCorner = if (phoneHomeChrome) {
-                    com.ai.assistance.quro.ui.theme.CodexHostRadii.Panel
-                } else {
-                    20.dp
-                }
+                val composerCorner = if (phoneHomeChrome) 19.dp else 20.dp
                 val inputBgArgb = ChatColors.inputBg.toArgb()
                 val shadowPaint = remember(inputBgArgb) {
                     android.graphics.Paint().apply {
@@ -6297,10 +6293,24 @@ fun ChatScreen(
                         )
                         .then(
                             if (phoneHomeChrome) {
-                                // [T-ui-rework] Phone input card keeps a flat fill under the hairline.
+                                // CodexHost workbench composer card: subtle soft shadow + white/surface fill + crisp border.
+                                val composerShadowAlpha = if (ChatColors.isDark) 42 else 18
                                 Modifier
+                                    .drawBehind {
+                                        val radiusPx = composerCorner.toPx()
+                                        val canvas = drawContext.canvas.nativeCanvas
+                                        shadowPaint.setShadowLayer(
+                                            10.dp.toPx(), 0f, 3.dp.toPx(),
+                                            android.graphics.Color.argb(composerShadowAlpha, 0, 0, 0),
+                                        )
+                                        canvas.drawRoundRect(
+                                            0f, 0f, size.width, size.height,
+                                            radiusPx, radiusPx,
+                                            shadowPaint,
+                                        )
+                                    }
                                     .clip(RoundedCornerShape(composerCorner))
-                                    .background(ChatColors.inputBg)
+                                    .background(if (ChatColors.isDark) ChatColors.inputBg else Color.White)
                             } else {
                                 Modifier.drawBehind {
                                     val radiusPx = composerCorner.toPx()
@@ -6350,13 +6360,14 @@ fun ChatScreen(
                         .then(
                             if (phoneHomeChrome) {
                                 Modifier.border(
-                                    com.ai.assistance.quro.ui.theme.CodexHostChrome.HairlineThickness,
-                                    com.ai.assistance.quro.ui.theme.CodexHostChrome.hairlineColor(),
+                                    1.dp,
+                                    if (ChatColors.isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                                    else Color(0xFFE5E6E8),
                                     RoundedCornerShape(composerCorner),
                                 )
                             } else Modifier,
                         )
-                        .padding(top = if (attachments.isNotEmpty()) 8.dp else 4.dp),
+                        .padding(top = if (attachments.isNotEmpty()) 8.dp else 6.dp),
                 ) {
                     // T185: Move-to capsule lives INSIDE the composer card,
                     // pinned 8dp from the top-right corner, mirroring iOS
@@ -7295,10 +7306,10 @@ fun ChatScreen(
                             // mic/send icon-button column up with the
                             // attachment row + textfield + Move-to popup.
                             .padding(
-                                horizontal = 12.dp,
-                                vertical = if (phoneHomeChrome) 4.dp else 10.dp,
+                                horizontal = if (phoneHomeChrome) 10.dp else 12.dp,
+                                vertical = if (phoneHomeChrome) 6.dp else 10.dp,
                             )
-                            .then(if (phoneHomeChrome) Modifier.heightIn(min = 44.dp) else Modifier),
+                            .then(if (phoneHomeChrome) Modifier.heightIn(min = 42.dp) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // Left: + button (iOS: 34×34 circle, secondary bg)
@@ -7362,32 +7373,31 @@ fun ChatScreen(
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(if (phoneHomeChrome) 6.dp else 8.dp))
 
-                        // [T-ui-rework] Phone composer drops the slash button; typing / still opens commands.
-                        if (!phoneHomeChrome) {
+                        // Keep the real slash-command trigger accessible in the phone workbench bar.
                         InputCircleButton(
                             flat = phoneHomeChrome,
                             onClick = {
-                            if (viewModel.showSlashMenu.value) {
-                                viewModel.setInputText(viewModel.dismissSlashMenu(inputText))
-                            } else {
-                                viewModel.setInputText(viewModel.showSlashMenuOverInput(inputText))
-                            }
-                        }) {
+                                if (viewModel.showSlashMenu.value) {
+                                    viewModel.setInputText(viewModel.dismissSlashMenu(inputText))
+                                } else {
+                                    viewModel.setInputText(viewModel.showSlashMenuOverInput(inputText))
+                                }
+                            },
+                        ) {
                             Text(
                                 "/",
-                                fontSize = 20.sp,
+                                fontSize = if (phoneHomeChrome) 16.sp else 20.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontStyle = FontStyle.Italic,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        }
 
-                        // [T-ui-rework] Phone model picker sits on the composer row.
+                        // [T-ui-rework] Phone model picker sits on the workbench composer row.
                         if (phoneHomeChrome) {
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Box(modifier = Modifier.weight(1f)) {
                             ChatTopBarModelPicker(
                                 viewModel = viewModel,

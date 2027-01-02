@@ -1,5 +1,6 @@
 package com.ai.assistance.quro.ui.navigation
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -22,6 +23,8 @@ import com.ai.assistance.quro.deeplink.DeepLinkAction
 import com.ai.assistance.quro.deeplink.DeepLinkCoordinator
 import com.ai.assistance.quro.ui.settings.KEY_LAUNCH_SESSION
 import com.ai.assistance.quro.ui.settings.getAppearancePrefs
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.compose.ui.window.DialogProperties
@@ -311,7 +314,7 @@ fun AppNavigation(
                 // land in a hidden agent child session.
                 val latest = chatRepository.listSessions().firstOrNull { !it.isChild }
                     ?: run {
-                        if (phoneHome) PhoneHome.resolve(null, openDrawer = true)
+                        if (phoneHome) PhoneHome.resolve(null, openDrawer = false)
                         return@LaunchedEffect
                     }
                 val fresh = System.currentTimeMillis() - latest.updatedAt < autoThresholdMs
@@ -336,10 +339,9 @@ fun AppNavigation(
             }
         }
         if (phoneHome) {
-            // [T-phone-home] Hand the choice to the home shell; "Home" (no
-            // target) = a new chat with the drawer open, so the list and the
-            // first-run steps are still the first thing seen.
-            PhoneHome.resolve(PhoneHome.sessionIdOfRoute(target), openDrawer = target == null)
+            // [T-phone-home] Hand the choice to the home shell; keep the drawer
+            // closed on cold start so the user lands directly on the workspace.
+            PhoneHome.resolve(PhoneHome.sessionIdOfRoute(target), openDrawer = false)
         } else if (target != null) {
             // T314: navigate directly without the safeNavigate guard.
             // safeNavigate exists to defang back-then-tap-settings races
@@ -520,7 +522,7 @@ fun AppNavigation(
             )
         }
 
-        composable(Routes.SETTINGS) {
+        settingsSheetDestination(route = Routes.SETTINGS) {
             SettingsScreen(
                 onBack = { navController.safePopBackStack() },
                 onProvidersClick = { navController.safeNavigate(Routes.PROVIDER_LIST) },
@@ -1842,4 +1844,41 @@ fun AppNavigation(
             )
         }
     }
+}
+
+/**
+ * Registers the Settings root as a standard composable destination with
+ * bottom-sheet vertical slide transitions instead of a floating `dialog(...)`.
+ *
+ * Navigation Compose pops floating dialog destinations whenever navigating to
+ * a non-dialog composable destination (such as Appearance or Provider List),
+ * which would drop users straight back to Chat on Back instead of returning to
+ * the Settings grouped sheet.
+ */
+internal fun NavGraphBuilder.settingsSheetDestination(
+    route: String = Routes.SETTINGS,
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable(
+        route = route,
+        enterTransition = {
+            slideIntoContainer(
+                AnimatedContentTransitionScope.SlideDirection.Up,
+                animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Page, easing = EmphasizedDecelerate),
+            ) + fadeIn(animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Page, easing = EmphasizedDecelerate))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Enter, easing = EmphasizedAccelerate))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Page, easing = EmphasizedDecelerate))
+        },
+        popExitTransition = {
+            slideOutOfContainer(
+                AnimatedContentTransitionScope.SlideDirection.Down,
+                animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Enter, easing = EmphasizedAccelerate),
+            ) + fadeOut(animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Enter, easing = EmphasizedAccelerate))
+        },
+        content = content,
+    )
 }

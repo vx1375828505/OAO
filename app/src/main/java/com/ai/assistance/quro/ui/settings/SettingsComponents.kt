@@ -1,9 +1,12 @@
 package com.ai.assistance.quro.ui.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +98,8 @@ fun SettingsScaffold(
     topBarVisible: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
+    val pageBg = if (isDark) MaterialTheme.colorScheme.background else Color(0xFFF1F2F5)
     Scaffold(
         topBar = {
           androidx.compose.animation.AnimatedVisibility(
@@ -114,6 +120,7 @@ fun SettingsScaffold(
                 title = title,
                 centerTitle = centerTitle,
                 titleSize = titleSize,
+                containerColor = pageBg,
                 navigationIcon = navigationSlot,
                 actions = actions?.let { act -> { act() } },
             )
@@ -121,7 +128,7 @@ fun SettingsScaffold(
         },
         floatingActionButton = { floatingActionButton?.invoke() },
         bottomBar = { bottomBar?.invoke() },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = pageBg,
     ) { padding ->
         // T183: imePadding() shrinks the scroll container by the IME's
         // height while the keyboard is up, giving Modifier.bringIntoView()
@@ -212,36 +219,38 @@ fun SettingsSection(
     // grid (fix_android_settings_ui.md #13): 24dp between sections instead of the
     // off-grid 20dp. Applied as top padding so the first section under a TopAppBar
     // keeps a consistent gap too.
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
+    val cardBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else Color.White
+    val cardBorder = if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f) else Color(0xFFE5E7EB)
+    val labelColor = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF737781)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 20.dp),
+            .padding(top = 18.dp),
     ) {
         if (header != null) {
             Text(
                 text = header,
                 fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = labelColor,
                 fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
             )
         }
-        // [T-android-settings-section-symmetry] The card carries NO vertical
-        // padding of its own: rows already supply 12dp top AND bottom, so any
-        // tail here makes the gap below the content read larger than the gap
-        // above it. An unconditional 8dp bottom pad used to live on this
-        // Column to stop a trailing divider sitting flush against the rounded
-        // edge — but every section either suppresses its last divider
-        // (showDivider = false, or an `index < size - 1` guard) or follows it
-        // with more content, so nothing actually needed the clearance. The
-        // asymmetry it cost was invisible in a tall multi-row card and glaring
-        // in a single-row one ("Status / Enabled", "Voice Services", the
-        // thinking-rules note).
-        // [T-ui-rework] Settings sections are full-width rows, not inset cards.
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            content = content,
-        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = cardBg,
+            tonalElevation = 0.dp,
+            border = BorderStroke(0.5.dp, cardBorder),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                content = content,
+            )
+        }
         if (footer != null) {
             Text(
                 text = footer,
@@ -284,16 +293,14 @@ fun SettingsRow(
     // Null keeps the plain clickable, so no other row changes.
     onLongClick: (() -> Unit)? = null,
 ) {
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
+    val tileBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else Color(0xFFF0F1F4)
+    val dividerColor = if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f) else Color(0xFFECEEF1)
+    val chevronTint = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) else Color(0xFF8C929D)
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // [T-android-settings-ui-md3] #1/#8 fixed List Item height so every
-                // toggle/value/nav row in a section is uniform (was content-driven
-                // → 24/54/72dp mix). heightIn(min) not height() so an unexpectedly
-                // tall row can still grow; the symmetric 12dp vertical padding (was
-                // effectively asymmetric once the 0.5dp divider was added/removed)
-                // is what made a no-subtitle last row read ~50px shorter.
                 .heightIn(min = minHeight)
                 .then(
                     when {
@@ -303,19 +310,24 @@ fun SettingsRow(
                         else -> Modifier
                     },
                 )
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            // #10 keep the trailing control (Switch/value) vertically centered
-            // against the title — already centered, kept explicit.
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                // [T-ui-rework] Settings icons are quiet glyphs, not tinted chips.
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(tileBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
             }
 
@@ -351,20 +363,20 @@ fun SettingsRow(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    tint = chevronTint,
                     modifier = Modifier.size(20.dp),
                 )
             }
         }
 
         if (showDivider) {
-            val insetStart = if (icon != null) 58.dp else 14.dp
+            val insetStart = if (icon != null) 54.dp else 14.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = insetStart, end = 14.dp)
                     .height(CodexHostChrome.HairlineThickness)
-                    .background(CodexHostChrome.hairlineColor()),
+                    .background(dividerColor),
             )
         }
     }

@@ -57,7 +57,7 @@ class PhoneHomeTest {
         assertTrue(phone in 0 until shell)
         assertTrue(shell < split)
         val nav = ProductionSources.read("ui/navigation/AppNavigation.kt")
-        assertTrue(nav.contains("PhoneHome.resolve(PhoneHome.sessionIdOfRoute(target), openDrawer = target == null)"))
+        assertTrue(nav.contains("PhoneHome.resolve(PhoneHome.sessionIdOfRoute(target), openDrawer = false)"))
         val chat = ProductionSources.read("ui/chat/ChatScreen.kt")
         assertTrue(chat.contains("onClick = { phoneDrawer.toggle() }"))
         val list = ProductionSources.read("ui/sessions/SessionListScreen.kt")

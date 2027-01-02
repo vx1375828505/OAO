@@ -3,6 +3,7 @@ package com.ai.assistance.quro.ui.chat
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -229,69 +230,55 @@ internal fun SessionTabStrip(
     if (tabs.isEmpty()) return
 
     val scheme = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val reduceMotion = remember(context) {
-        runCatching {
-            android.provider.Settings.Global.getFloat(
-                context.contentResolver,
-                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            ) == 0f
-        }.getOrDefault(false)
-    }
+    val isDark = com.ai.assistance.quro.ui.theme.ChatColors.isDark
     Row(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.forEach { tab ->
             val selected = tab.isSelected
-            val shape = RoundedCornerShape(6.dp)
-            // [T-ui-rework] Underline tabs, not bordered pills.
-            // Motion reference: Xiaxia note 06 horizontal tab expand, rewritten in Compose.
-            val underlineWidth by animateDpAsState(
-                targetValue = if (selected) 28.dp else 0.dp,
-                animationSpec = tween(if (reduceMotion) 0 else 180),
-                label = "sessionTabUnderline",
-            )
-            Column(
+            val shape = RoundedCornerShape(7.dp)
+            val activeBg = if (isDark) scheme.surfaceContainerHighest else Color(0xFFE8EAF0)
+            val inactiveBg = if (isDark) scheme.surfaceContainerLow else Color(0xFFF5F5F6)
+            val activeBorder = if (isDark) scheme.outline.copy(alpha = 0.6f) else Color(0xFFC6CAD2)
+            val inactiveBorder = if (isDark) scheme.outlineVariant.copy(alpha = 0.35f) else Color(0xFFE5E7EB)
+            val activeFg = if (isDark) scheme.onSurface else Color(0xFF252D3A)
+            val inactiveFg = if (isDark) scheme.onSurfaceVariant else Color(0xFF555555)
+            Row(
                 modifier = Modifier
                     .clip(shape)
+                    .background(if (selected) activeBg else inactiveBg)
+                    .border(
+                        width = if (selected) 1.dp else 0.5.dp,
+                        color = if (selected) activeBorder else inactiveBorder,
+                        shape = shape,
+                    )
                     .clickable(enabled = !selected) { onSelectSession(tab.sessionId) }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Icon(
-                        imageVector = if (tab.isMain) {
-                            Icons.Outlined.ChatBubbleOutline
-                        } else {
-                            Icons.Outlined.SubdirectoryArrowRight
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = if (selected) scheme.primary else scheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = tab.title,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .height(2.dp)
-                        .width(underlineWidth)
-                        .background(if (selected) scheme.primary else Color.Transparent),
+                Icon(
+                    imageVector = if (tab.isMain) {
+                        Icons.Outlined.ChatBubbleOutline
+                    } else {
+                        Icons.Outlined.SubdirectoryArrowRight
+                    },
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                    tint = if (selected) activeFg else inactiveFg,
+                )
+                Text(
+                    text = tab.title,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) activeFg else inactiveFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
