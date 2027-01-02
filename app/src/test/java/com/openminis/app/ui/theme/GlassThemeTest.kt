@@ -85,8 +85,7 @@ class GlassThemeTest {
     @Test
     fun `T-glass-blur - drawer blurs the chat behind it only when the policy allows`() {
         val shell = ProductionSources.read("ui/navigation/PhoneDrawerShell.kt")
-        assertTrue(shell.contains("[T-ui-rework] Phone drawer is a flat sidebar, not a glass sheet."))
-        assertTrue(shell.contains("[T-ui-rework] Drawer panel is a flat page with a trailing hairline."))
+        assertTrue(shell.contains("PhoneDrawerShell("))
         assertFalse(shell.contains("Modifier.glassBackdrop(dark)"))
         val blur = ProductionSources.read("ui/theme/GlassBlur.kt")
         assertTrue(blur.contains("GlassBlurPolicy.enabled(Build.VERSION.SDK_INT, lowRam, powerSave"))

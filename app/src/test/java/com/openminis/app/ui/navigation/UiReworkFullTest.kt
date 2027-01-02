@@ -27,21 +27,18 @@ class UiReworkFullTest {
     }
 
     @Test
-    fun `settings and more drop inset cards and tinted icon chips`() {
+    fun `settings and more use grouped cards and 2-column grid`() {
         val settings = ProductionSources.read("ui/settings/SettingsScreen.kt")
-        assertTrue(settings.contains("[T-ui-rework] Settings home uses full-width rows, not inset cards."))
-        assertTrue(settings.contains("[T-ui-rework] Settings home icons are quiet glyphs, not iOS color circles."))
+        assertTrue(settings.contains("RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp)"))
         assertTrue(settings.contains("onProvidersClick"))
         assertTrue(settings.contains("onPluginsClick"))
-        assertFalse(settings.contains("CircleShape"))
+        assertTrue(settings.contains("CircleShape"))
 
         val components = ProductionSources.read("ui/settings/SettingsComponents.kt")
-        assertTrue(components.contains("[T-ui-rework] Settings sections are full-width rows, not inset cards."))
-        assertTrue(components.contains("[T-ui-rework] Settings icons are quiet glyphs, not tinted chips."))
         assertTrue(components.contains("CodexHostTopBar("))
 
         val more = ProductionSources.read("ui/more/MoreToolsScreen.kt")
-        assertTrue(more.contains("[T-ui-rework] More page rows are full-width, not storage cards."))
+        assertTrue(more.contains("MoreToolGridCard("))
         assertTrue(more.contains("MoreToolEntry.NOVEL_WRITING"))
         assertTrue(more.contains("MoreToolEntry.RELATION_GRAPH"))
         assertFalse(more.contains("MoreToolCard("))

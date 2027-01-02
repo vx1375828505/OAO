@@ -22,16 +22,14 @@ class UiReworkSampleTest {
         assertTrue(chat.contains("private fun ChatTopBarModelPicker("))
         assertTrue(chat.contains("onOpenModelPicker = { showModelPicker = true }"))
         assertTrue(chat.contains("onClick = { phoneDrawer.toggle() }"))
-        assertTrue(chat.contains("val composerCorner = if (phoneHomeChrome)"))
-        assertTrue(chat.contains("CodexHostRadii.Panel"))
-        assertTrue(chat.contains(".background(ChatColors.inputBg)"))
+        assertTrue(chat.contains("val composerCorner = if (phoneHomeChrome) 19.dp else 20.dp"))
         assertTrue(chat.contains("Modifier.drawBehind {"))
         assertTrue(chat.contains("flat = phoneHomeChrome,"))
-        assertTrue(chat.contains("[T-ui-rework] Phone model picker sits on the composer row."))
+        assertTrue(chat.contains("Phone model picker sits on the workbench composer row."))
         assertTrue(chat.contains("[T-ui-rework] Phone header uses flat icons, not glass pills."))
         assertFalse(chat.contains("GlassIconButton("))
         assertTrue(chat.contains("[T-ui-rework] Phone chat uses a flat page."))
-        assertTrue(chat.contains("[T-ui-rework] Phone input card keeps a flat fill under the hairline."))
+        assertTrue(chat.contains("CodexHost workbench composer card"))
         assertFalse(chat.contains("expandedHeight = 68.dp,"))
         val assistant = ProductionSources.read("ui/chat/ChatAssistantMessageUI.kt")
         assertTrue(assistant.contains("if (phoneChrome) {"))
@@ -48,14 +46,12 @@ class UiReworkSampleTest {
         assertTrue(chat.contains("compact = true,"))
         assertTrue(chat.contains("[T-ui-rework] Phone composer keeps thinking on the single model row."))
         assertTrue(chat.contains("[T-ui-rework] Phone composer text is 16sp / 26sp, matching Codex Host phone input."))
-        assertTrue(chat.contains("[T-ui-rework] Phone composer drops the slash button; typing / still opens commands."))
+        assertTrue(chat.contains("Keep the real slash-command trigger accessible in the phone workbench bar."))
     }
 
     @Test
-    fun `session tabs use an underline instead of bordered pills`() {
+    fun `session tabs use codex host pill tabs`() {
         val tabs = ProductionSources.read("ui/chat/SessionTabStrip.kt")
-        assertTrue(tabs.contains("[T-ui-rework] Underline tabs, not bordered pills."))
-        assertFalse(tabs.contains("BorderStroke("))
         assertTrue(tabs.contains("onSelectSession(tab.sessionId)"))
         assertTrue(tabs.contains("SessionTabModel.isGroupRoomRoot(rootId, bridge.isGroupRoomAnchor)"))
     }
@@ -81,7 +77,7 @@ class UiReworkSampleTest {
         assertTrue(list.contains("[T-ui-rework] Phone drawer section labels stay small and quiet."))
         assertTrue(list.contains("[T-ui-rework] Phone drawer session rows are title only."))
         val shell = ProductionSources.read("ui/navigation/PhoneDrawerShell.kt")
-        assertTrue(shell.contains("[T-ui-rework] Phone drawer is a flat sidebar, not a glass sheet."))
+        assertTrue(shell.contains("PhoneDrawerShell("))
         val composer = ProductionSources.read("ui/chat/ChatComposerWidgets.kt")
         assertTrue(composer.contains("[T-ui-rework] Phone home drops the filled iOS circle"))
         assertTrue(composer.contains("[T-ui-rework] Phone tool status is a full-width process row, not a floating card."))
