@@ -1843,3 +1843,40 @@ fun AppNavigation(
         }
     }
 }
+
+/**
+ * Registers the Settings root as a standard composable destination with
+ * bottom-sheet vertical slide transitions instead of a floating `dialog(...)`.
+ *
+ * Navigation Compose pops floating dialog destinations whenever navigating to
+ * a non-dialog composable destination (such as Appearance or Provider List),
+ * which would drop users straight back to Chat on Back instead of returning to
+ * the Settings grouped sheet.
+ */
+internal fun NavGraphBuilder.settingsSheetDestination(
+    route: String = Routes.SETTINGS,
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable(
+        route = route,
+        enterTransition = {
+            slideIntoContainer(
+                AnimatedContentTransitionScope.SlideDirection.Up,
+                animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Page, easing = EmphasizedDecelerate),
+            ) + fadeIn(animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Page, easing = EmphasizedDecelerate))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Enter, easing = EmphasizedAccelerate))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Page, easing = EmphasizedDecelerate))
+        },
+        popExitTransition = {
+            slideOutOfContainer(
+                AnimatedContentTransitionScope.SlideDirection.Down,
+                animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Enter, easing = EmphasizedAccelerate),
+            ) + fadeOut(animationSpec = tween(com.ai.assistance.quro.ui.novel.InteractionTiming.Enter, easing = EmphasizedAccelerate))
+        },
+        content = content,
+    )
+}
