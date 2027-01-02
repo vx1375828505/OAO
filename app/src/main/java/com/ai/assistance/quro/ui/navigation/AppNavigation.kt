@@ -1,5 +1,6 @@
 package com.ai.assistance.quro.ui.navigation
 
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -22,12 +23,12 @@ import com.ai.assistance.quro.deeplink.DeepLinkAction
 import com.ai.assistance.quro.deeplink.DeepLinkCoordinator
 import com.ai.assistance.quro.ui.settings.KEY_LAUNCH_SESSION
 import com.ai.assistance.quro.ui.settings.getAppearancePrefs
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ai.assistance.quro.data.repository.ChatRepository
@@ -519,15 +520,7 @@ fun AppNavigation(
             )
         }
 
-        dialog(
-            route = Routes.SETTINGS,
-            dialogProperties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-                dismissOnBackPress = true,
-                dismissOnClickOutside = false,
-            ),
-        ) {
+        settingsSheetDestination(route = Routes.SETTINGS) {
             SettingsScreen(
                 onBack = { navController.safePopBackStack() },
                 onProvidersClick = { navController.safeNavigate(Routes.PROVIDER_LIST) },
