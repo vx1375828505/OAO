@@ -226,11 +226,14 @@ class MountedFoldersStore(private val context: Context) {
      * and the coordinator's bind specs. Entries whose `resolvedHostPath`
      * is null (non-externalstorage) stay marked non-writable.
      */
-    suspend fun refreshWritability() = mutex.withLock {
+    suspend fun refreshWritability(mountId: String? = null) = mutex.withLock {
         val before = _entries.value
-        val after = before.map { e ->
-            val probed = e.resolvedHostPath?.let { probeWritable(it) } ?: false
-            if (probed != e.isWritable) e.copy(isWritable = probed) else e
+        val after = withContext(Dispatchers.IO) {
+            before.map { e ->
+                if (mountId != null && e.id != mountId) return@map e
+                val probed = e.resolvedHostPath?.let { probeWritable(it) } ?: false
+                if (probed != e.isWritable) e.copy(isWritable = probed) else e
+            }
         }
         if (after != before) {
             _entries.value = after

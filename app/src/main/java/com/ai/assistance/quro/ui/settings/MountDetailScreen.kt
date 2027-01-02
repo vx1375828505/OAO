@@ -1,5 +1,12 @@
 package com.ai.assistance.quro.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +38,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +50,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +83,8 @@ fun MountDetailScreen(
     onBrowseFiles: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val entries by store.entries.collectAsState()
     val entry = entries.firstOrNull { it.id == mountId }
 
@@ -83,6 +97,34 @@ fun MountDetailScreen(
     var nameText by remember(entry.id) { mutableStateOf(entry.name) }
     var allowWrite by remember(entry.id) { mutableStateOf(entry.userAllowWrite) }
     var showUnmountConfirm by remember { mutableStateOf(false) }
+    var hasStorageAccess by remember { mutableStateOf(hasMountStorageAccess(context)) }
+    var checking by remember(mountId) { mutableStateOf(false) }
+
+    // Read access from the OS and re-probe the actual directory. Do not
+    // change the saved user write preference or bypass the mount guard.
+    fun refreshAccess() {
+        hasStorageAccess = hasMountStorageAccess(context)
+        if (checking) return
+        checking = true
+        scope.launch {
+            try {
+                store.refreshWritability(mountId)
+            } finally {
+                checking = false
+            }
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { refreshAccess() }
+    DisposableEffect(lifecycleOwner, mountId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshAccess()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val nameTrimmed = nameText.trim()
     val nameChanged = nameTrimmed != entry.name
@@ -179,11 +221,52 @@ fun MountDetailScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                     SettingsSwitch(
-                        checked = allowWrite,
+                        // Show effective access, rather than a checked-but-disabled
+                        // switch that makes a read-only directory look writable.
+                        checked = allowWrite && entry.isWritable,
                         onCheckedChange = { allowWrite = it },
-                        // Disable when the OS-level grant itself isn't writable.
                         enabled = entry.isWritable,
                     )
+                }
+            }
+
+            if (!entry.isWritable) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(
+                        if (hasStorageAccess) R.string.mount_detail_write_blocked
+                        else R.string.mount_detail_write_permission_required,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!hasStorageAccess) {
+                        MinisTextButton(onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                val packageUri = Uri.parse("package:${context.packageName}")
+                                runCatching {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, packageUri))
+                                }.recoverCatching {
+                                    context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                                }.recoverCatching {
+                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
+                                }
+                            } else {
+                                storagePermissionLauncher.launch(
+                                    arrayOf(
+                                        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                                        android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                                    ),
+                                )
+                            }
+                        }) {
+                            Text(stringResource(R.string.mount_detail_grant_access))
+                        }
+                    }
+                    MinisTextButton(enabled = !checking, onClick = { refreshAccess() }) {
+                        Text(stringResource(R.string.mount_detail_retry_write))
+                    }
                 }
             }
 
@@ -235,6 +318,14 @@ fun MountDetailScreen(
         )
     }
 }
+
+private fun hasMountStorageAccess(context: android.content.Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    }
 
 @Composable
 private fun HeaderCard(entry: MountedFoldersStore.Entry) {
