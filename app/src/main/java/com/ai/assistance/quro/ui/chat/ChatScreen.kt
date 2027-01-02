@@ -6294,13 +6294,14 @@ fun ChatScreen(
                         .then(
                             if (phoneHomeChrome) {
                                 // CodexHost workbench composer card: subtle soft shadow + white/surface fill + crisp border.
+                                val composerShadowAlpha = if (ChatColors.isDark) 42 else 18
                                 Modifier
                                     .drawBehind {
                                         val radiusPx = composerCorner.toPx()
                                         val canvas = drawContext.canvas.nativeCanvas
                                         shadowPaint.setShadowLayer(
                                             10.dp.toPx(), 0f, 3.dp.toPx(),
-                                            android.graphics.Color.argb(if (ChatColors.isDark) 42 else 18, 0, 0, 0),
+                                            android.graphics.Color.argb(composerShadowAlpha, 0, 0, 0),
                                         )
                                         canvas.drawRoundRect(
                                             0f, 0f, size.width, size.height,
